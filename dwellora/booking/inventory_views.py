@@ -21,6 +21,7 @@ from .inventory_serializers import (
     ReservationBlockSerializer,
 )
 from django.utils import timezone
+from django.db import transaction
 from django.db.models import Q, Sum
 
 from .services import calculate_reservation_quote
@@ -427,6 +428,7 @@ class ManagedReservationBlockListCreateView(APIView):
             queryset = queryset.filter(start_date__lt=end)
         return Response(ReservationBlockSerializer(queryset, many=True).data)
 
+    @transaction.atomic
     def post(self, request, listing_pk):
         listing = self.get_listing(listing_pk, request.user)
         serializer = ReservationBlockSerializer(data=request.data, context={"listing": listing})
