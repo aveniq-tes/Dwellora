@@ -359,3 +359,35 @@ class ReservationServiceTests(InventoryModelFixture):
         confirmed = confirm_reservation(reservation_id=hold.pk)
         self.assertEqual(confirmed.status, Reservation.Status.CONFIRMED)
         self.assertIsNone(confirmed.expires_at)
+
+    def test_hold_is_rejected_when_listing_ownership_authority_is_revoked(self):
+        from .services import create_temporary_hold
+
+        PropertyOwnership.objects.filter(
+            property=self.listing.property,
+            claimant=self.lister,
+        ).update(status=PropertyOwnership.Status.REVOKED)
+
+        with self.assertRaises(ValidationError):
+            create_temporary_hold(
+                customer=self.customer,
+                resource_id=self.resource.pk,
+                start_date=date(2027, 2, 10),
+                end_date=date(2027, 2, 12),
+            )
+
+    def test_hold_is_rejected_when_listing_availability_confirmation_is_stale(self):
+        from django.utils import timezone
+        from .services import create_temporary_hold
+
+        Listing.objects.filter(pk=self.listing.pk).update(
+            availability_confirmed_at=timezone.now() - timedelta(days=31)
+        )
+
+        with self.assertRaises(ValidationError):
+            create_temporary_hold(
+                customer=self.customer,
+                resource_id=self.resource.pk,
+                start_date=date(2027, 2, 10),
+                end_date=date(2027, 2, 12),
+            )
