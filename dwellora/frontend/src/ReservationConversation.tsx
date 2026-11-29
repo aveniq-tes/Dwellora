@@ -35,7 +35,7 @@ export default function ReservationConversation({reservationId,onClose}:{reserva
    setError('');
    if(page.results.length){
     try{
-     const receipt=await api.post<ReadReceipt>(`/booking/reservations/${reservationId}/messages/read/`,{});
+     const receipt=await api.post<ReadReceipt>(`/booking/reservations/${reservationId}/messages/read/`,{last_read_message_id:page.results[page.results.length-1].id});
      setUnreadCount(receipt.unread_count);
      setReceiptError('');
     }catch(e){setReceiptError(errorText(e));}
