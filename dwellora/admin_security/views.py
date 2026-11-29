@@ -4,6 +4,7 @@ from datetime import timedelta
 import pyotp
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.hashers import check_password, make_password
+from django.db import transaction
 from django.http import HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -17,14 +18,14 @@ def _staff_only(request):
 
 
 def _new_recovery_codes():
-    return [secrets.token_hex(5).upper() for _ in range(10)]
+    return [secrets.token_hex(8).upper() for _ in range(10)]
 
 
 @login_required
 def setup(request):
     if not _staff_only(request):
         return HttpResponseForbidden()
-    device = AdminMFADevice.objects.filter(user=request.user, is_confirmed=True).first()
+    device = AdminMFADevice.objects.select_for_update().filter(user=request.user, is_confirmed=True).first()
     if device:
         return redirect("admin-mfa-verify")
 
@@ -62,6 +63,7 @@ def setup(request):
 
 
 @login_required
+@transaction.atomic
 def verify(request):
     if not _staff_only(request):
         return HttpResponseForbidden()
@@ -75,7 +77,7 @@ def verify(request):
         if device.locked_until and device.locked_until > now:
             error = "Verification is temporarily locked. Try again later."
         else:
-            supplied = request.POST.get("code", "").strip().replace(" ", "")
+            supplied = request.POST.get("code", "").strip().replace(" ", "")[:32]
             accepted_counter = None
             if len(supplied) == 6 and supplied.isdigit():
                 totp = pyotp.TOTP(decrypt_secret(device.encrypted_secret))
