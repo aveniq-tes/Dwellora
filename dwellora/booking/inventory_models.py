@@ -343,7 +343,7 @@ class ReservationBlock(models.Model):
         db_table = "booking_reservation_block"
         ordering = ["start_date", "created_at"]
         indexes = [models.Index(fields=["listing", "start_date", "end_date"], name="reservation_block_dates_idx")]
-        constraints = [models.CheckConstraint(condition=Q(end_date__gt=F("start_date")), name="reservation_block_end_after_start")]
+        constraints = [models.CheckConstraint(condition=Q(end_date__gt=F("start_date")), name="res_block_end_after_start")]
 
     def clean(self):
         super().clean()
