@@ -3,8 +3,8 @@ from django.core.exceptions import ValidationError
 from django.db.models.deletion import ProtectedError
 from rest_framework import status
 
-from .messaging_models import ReservationMessage
-from .messaging_views import ReservationMessagesView
+from .messaging_models import ReservationMessage, ReservationConversationState
+from .messaging_views import ReservationMessagesView, ReservationConversationReadView
 from .test_inventory import InventoryModelFixture
 
 
@@ -173,3 +173,125 @@ class ReservationMessagingAPITests(InventoryModelFixture):
             message.save()
         with self.assertRaises(ValidationError):
             message.delete()
+
+
+class ReservationConversationReadReceiptTests(InventoryModelFixture):
+    def setUp(self):
+        super().setUp()
+        self.factory = APIRequestFactory()
+        from accounts.models import Profile
+        self.other_user = Profile.objects.create_user(
+            username="read_receipt_other",
+            password="A-strong-password-948!",
+            bio="Other",
+        )
+        self.reservation = self.make_reservation()
+        self.reservation.save()
+
+    def mark_read(self, user):
+        request = self.factory.post(
+            f"/api/booking/reservations/{self.reservation.pk}/messages/read/",
+            {},
+            format="json",
+        )
+        force_authenticate(request, user=user)
+        return ReservationConversationReadView.as_view()(
+            request,
+            pk=self.reservation.pk,
+        )
+
+    def message_page(self, user):
+        request = self.factory.get(
+            f"/api/booking/reservations/{self.reservation.pk}/messages/"
+        )
+        force_authenticate(request, user=user)
+        return ReservationMessagesView.as_view()(request, pk=self.reservation.pk)
+
+    def test_unread_count_is_incoming_only_and_read_cursor_is_per_participant(self):
+        guest_message = ReservationMessage.objects.create(
+            reservation=self.reservation,
+            sender=self.customer,
+            body="Guest question",
+        )
+        provider_message = ReservationMessage.objects.create(
+            reservation=self.reservation,
+            sender=self.lister,
+            body="Provider reply",
+        )
+
+        guest_page = self.message_page(self.customer)
+        provider_page = self.message_page(self.lister)
+        self.assertEqual(guest_page.data["unread_count"], 1)
+        self.assertEqual(provider_page.data["unread_count"], 1)
+
+        guest_receipt = self.mark_read(self.customer)
+        self.assertEqual(guest_receipt.status_code, status.HTTP_200_OK)
+        self.assertEqual(guest_receipt.data["read_through_message_id"], provider_message.pk)
+        self.assertEqual(guest_receipt.data["unread_count"], 0)
+
+        # The guest's read action must not change the provider's independent cursor.
+        provider_page = self.message_page(self.lister)
+        self.assertEqual(provider_page.data["unread_count"], 1)
+        provider_receipt = self.mark_read(self.lister)
+        self.assertEqual(provider_receipt.data["read_through_message_id"], provider_message.pk)
+        self.assertEqual(provider_receipt.data["unread_count"], 0)
+
+        guest_state = ReservationConversationState.objects.get(
+            reservation=self.reservation,
+            user=self.customer,
+        )
+        provider_state = ReservationConversationState.objects.get(
+            reservation=self.reservation,
+            user=self.lister,
+        )
+        self.assertEqual(guest_state.last_read_message_id, provider_message.pk)
+        self.assertEqual(provider_state.last_read_message_id, provider_message.pk)
+        self.assertGreater(provider_message.pk, guest_message.pk)
+
+    def test_read_receipt_is_idempotent_and_does_not_mark_later_messages_read(self):
+        first = ReservationMessage.objects.create(
+            reservation=self.reservation,
+            sender=self.lister,
+            body="First reply",
+        )
+        self.assertEqual(self.mark_read(self.customer).data["read_through_message_id"], first.pk)
+
+        later = ReservationMessage.objects.create(
+            reservation=self.reservation,
+            sender=self.lister,
+            body="A later reply",
+        )
+        repeated = self.mark_read(self.customer)
+        self.assertEqual(repeated.data["read_through_message_id"], later.pk)
+        self.assertEqual(repeated.data["unread_count"], 0)
+
+        # A new incoming message after the cursor becomes unread again.
+        newest = ReservationMessage.objects.create(
+            reservation=self.reservation,
+            sender=self.lister,
+            body="One more update",
+        )
+        page = self.message_page(self.customer)
+        self.assertEqual(page.data["unread_count"], 1)
+        self.assertGreater(newest.pk, repeated.data["read_through_message_id"])
+
+    def test_unrelated_user_cannot_mark_conversation_read(self):
+        ReservationMessage.objects.create(
+            reservation=self.reservation,
+            sender=self.lister,
+            body="Private provider reply",
+        )
+        response = self.mark_read(self.other_user)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertFalse(
+            ReservationConversationState.objects.filter(
+                reservation=self.reservation,
+                user=self.other_user,
+            ).exists()
+        )
+
+    def test_empty_conversation_can_be_marked_read_safely(self):
+        response = self.mark_read(self.customer)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIsNone(response.data["read_through_message_id"])
+        self.assertEqual(response.data["unread_count"], 0)
