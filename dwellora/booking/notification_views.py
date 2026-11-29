@@ -29,7 +29,7 @@ class ReservationNotificationInboxView(APIView):
 
         notifications = ReservationNotification.objects.filter(
             recipient=request.user
-        ).select_related("message", "message__sender")
+        ).select_related("message", "message__sender", "status_event", "status_event__actor")
         raw_before = request.query_params.get("before")
         if raw_before is not None:
             try:

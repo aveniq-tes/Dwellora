@@ -4,6 +4,7 @@ import { api, ApiError } from './lib/api';
 type Notification = {
   id:number;
   event_type:string;
+  title:string;
   reservation_id:number;
   message_id:number;
   sender_username:string;
@@ -82,7 +83,7 @@ export default function NotificationInbox({onOpenReservation}:{onOpenReservation
       {loading&&items.length===0?<p className="notification-empty">Loading your inbox…</p>:items.length===0?<div className="notification-empty"><strong>You’re all caught up</strong><p>New reservation messages will appear here.</p></div>:<div className="notification-list">
         {items.map(item=><button type="button" key={item.id} className={`notification-item ${item.read_at?'':'unread'}`} onClick={()=>openNotification(item)} disabled={busyId===item.id}>
           <span className="notification-avatar" aria-hidden="true">{item.sender_username.slice(0,1).toUpperCase()}</span>
-          <span className="notification-copy"><strong>{item.sender_username} sent a message</strong><span>{item.message_preview}</span><small>Reservation #{item.reservation_id} · {new Date(item.created_at).toLocaleString()}</small></span>
+          <span className="notification-copy"><strong>{item.title}</strong><span>{item.event_type==='message_received'?`${item.sender_username}: ${item.message_preview}`:item.message_preview}</span><small>Reservation #{item.reservation_id} · {new Date(item.created_at).toLocaleString()}</small></span>
           {!item.read_at&&<i aria-label="Unread"/>}
         </button>)}
       </div>}

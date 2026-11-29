@@ -41,6 +41,29 @@ def can_manage_listing(actor, listing):
     )
 
 
+
+def _current_listing_contact(listing):
+    """Return the currently authorised human managing a listing, if any."""
+    authorization = listing.authorization
+    if authorization is not None:
+        return authorization.lister if authorization.is_current() else None
+    return listing.lister if listing.has_current_authority() else None
+
+
+def _notify_status_event(reservation, status_event, recipient, event_type):
+    """Persist a private status notification in the caller's transaction."""
+    if recipient is None or recipient.pk == getattr(status_event, "actor_id", None):
+        return
+    from .messaging_models import ReservationNotification
+
+    ReservationNotification.objects.get_or_create(
+        recipient=recipient,
+        reservation=reservation,
+        status_event=status_event,
+        event_type=event_type,
+    )
+
+
 def calculate_reservation_quote(accommodation_type, start_date, end_date, quantity=1):
     """Calculate a server-side price snapshot using the type's published price."""
     if end_date <= start_date:
@@ -158,13 +181,17 @@ def create_temporary_hold(
         resource=resource,
         quantity=quantity,
     )
-    ReservationStatusEvent.objects.create(
+    status_event = ReservationStatusEvent.objects.create(
         reservation=reservation,
         event_type=ReservationStatusEvent.EventType.CREATED,
         from_status="",
         to_status=Reservation.Status.HELD,
         actor=customer,
         note="Temporary inventory hold created.",
+    )
+    _notify_status_event(
+        reservation, status_event, _current_listing_contact(listing),
+        "reservation_created",
     )
     return reservation
 
@@ -212,12 +239,16 @@ def confirm_reservation(*, reservation_id, actor=None):
     reservation.status = Reservation.Status.CONFIRMED
     reservation.expires_at = None
     reservation.save(update_fields=["status", "expires_at", "updated_at"])
-    ReservationStatusEvent.objects.create(
+    status_event = ReservationStatusEvent.objects.create(
         reservation=reservation,
         event_type=ReservationStatusEvent.EventType.CONFIRMED,
         from_status=Reservation.Status.HELD,
         to_status=Reservation.Status.CONFIRMED,
         actor=actor or reservation.customer,
+    )
+    _notify_status_event(
+        reservation, status_event, _current_listing_contact(reservation.listing),
+        "reservation_confirmed",
     )
     return reservation
 
@@ -238,13 +269,18 @@ def cancel_reservation(*, reservation_id, actor):
     reservation.status = Reservation.Status.CANCELLED
     reservation.expires_at = None
     reservation.save(update_fields=["status", "expires_at", "updated_at"])
-    ReservationStatusEvent.objects.create(
+    status_event = ReservationStatusEvent.objects.create(
         reservation=reservation,
         event_type=ReservationStatusEvent.EventType.CANCELLED,
         from_status=previous_status,
         to_status=Reservation.Status.CANCELLED,
         actor=actor,
     )
+    recipient = (
+        _current_listing_contact(reservation.listing)
+        if is_customer else reservation.customer
+    )
+    _notify_status_event(reservation, status_event, recipient, "reservation_cancelled")
     return reservation
 
 
@@ -261,13 +297,16 @@ def reject_reservation(*, reservation_id, actor, note=""):
     reservation.status = Reservation.Status.REJECTED
     reservation.expires_at = None
     reservation.save(update_fields=["status", "expires_at", "updated_at"])
-    ReservationStatusEvent.objects.create(
+    status_event = ReservationStatusEvent.objects.create(
         reservation=reservation,
         event_type=ReservationStatusEvent.EventType.REJECTED,
         from_status=Reservation.Status.HELD,
         to_status=Reservation.Status.REJECTED,
         actor=actor,
         note=note,
+    )
+    _notify_status_event(
+        reservation, status_event, reservation.customer, "reservation_rejected"
     )
     return reservation
 
@@ -294,13 +333,16 @@ def expire_reservation_holds(now=None):
             reservation.status = Reservation.Status.EXPIRED
             reservation.expires_at = None
             reservation.save(update_fields=["status", "expires_at", "updated_at"])
-            ReservationStatusEvent.objects.create(
+            status_event = ReservationStatusEvent.objects.create(
                 reservation=reservation,
                 event_type=ReservationStatusEvent.EventType.EXPIRED,
                 from_status=Reservation.Status.HELD,
                 to_status=Reservation.Status.EXPIRED,
                 actor=None,
                 note="Temporary hold expired automatically.",
+            )
+            _notify_status_event(
+                reservation, status_event, reservation.customer, "reservation_expired"
             )
             expired += 1
     return expired

@@ -15,6 +15,8 @@ from .notification_views import (
     ReservationNotificationReadView,
 )
 from .test_inventory import InventoryModelFixture
+from .services import cancel_reservation, confirm_reservation, expire_reservation_holds, reject_reservation
+from .inventory_models import Reservation
 
 
 class ReservationNotificationAPITests(InventoryModelFixture):
@@ -167,3 +169,58 @@ class ReservationNotificationAPITests(InventoryModelFixture):
         self.assertFalse(older.data["has_more"])
         invalid = self.inbox(self.lister, "?before=not-a-number")
         self.assertEqual(invalid.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+    def make_held_reservation(self, *, expires_at=None):
+        from datetime import timedelta
+        from django.utils import timezone
+        reservation = self.make_reservation(
+            status=Reservation.Status.HELD,
+            expires_at=expires_at or timezone.now() + timedelta(minutes=10),
+        )
+        reservation.save()
+        return reservation
+
+    def test_rejection_notifies_guest(self):
+        reservation = self.make_held_reservation()
+        reject_reservation(reservation_id=reservation.pk, actor=self.lister, note="Unavailable")
+        notification = ReservationNotification.objects.get()
+        self.assertEqual(notification.recipient_id, self.customer.pk)
+        self.assertIsNone(notification.message_id)
+        self.assertEqual(notification.status_event.event_type, "rejected")
+        inbox = self.inbox(self.customer)
+        self.assertEqual(inbox.data["results"][0]["title"], "Reservation request declined")
+        self.assertEqual(inbox.data["results"][0]["message_preview"], "Unavailable")
+
+    def test_guest_cancellation_notifies_current_provider(self):
+        reservation = self.make_reservation(status=Reservation.Status.CONFIRMED)
+        reservation.save()
+        cancel_reservation(reservation_id=reservation.pk, actor=self.customer)
+        notification = ReservationNotification.objects.get()
+        self.assertEqual(notification.recipient_id, self.lister.pk)
+        self.assertEqual(notification.event_type, "reservation_cancelled")
+
+    def test_provider_cancellation_notifies_guest(self):
+        reservation = self.make_reservation(status=Reservation.Status.CONFIRMED)
+        reservation.save()
+        cancel_reservation(reservation_id=reservation.pk, actor=self.lister)
+        notification = ReservationNotification.objects.get()
+        self.assertEqual(notification.recipient_id, self.customer.pk)
+
+    def test_expired_hold_notifies_guest(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        reservation = self.make_held_reservation(expires_at=timezone.now() - timedelta(minutes=1))
+        self.assertEqual(expire_reservation_holds(), 1)
+        notification = ReservationNotification.objects.get()
+        self.assertEqual(notification.recipient_id, self.customer.pk)
+        self.assertEqual(notification.event_type, "reservation_expired")
+
+    def test_confirmation_notifies_current_provider(self):
+        from property.listing_models import Listing
+        reservation = self.make_held_reservation()
+        Listing.objects.filter(pk=self.listing.pk).update(status=Listing.Status.PUBLISHED)
+        confirm_reservation(reservation_id=reservation.pk, actor=self.customer)
+        notification = ReservationNotification.objects.get()
+        self.assertEqual(notification.recipient_id, self.lister.pk)
+        self.assertEqual(notification.event_type, "reservation_confirmed")
