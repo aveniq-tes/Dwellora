@@ -42,7 +42,8 @@ export default function Explore({onSignIn,isAuthenticated=false}:{onSignIn:()=>v
  const [holdMessage,setHoldMessage]=useState('');
  const [myBookings,setMyBookings]=useState<Array<{id:number;listing_headline:string;start_date:string;end_date:string;status:string;quoted_total:string;currency:string;expires_at?:string}>>([]);
  const [bookingsOpen,setBookingsOpen]=useState(false);
- const [providerOpen,setProviderOpen]=useState(false);\n const [inventoryOpen,setInventoryOpen]=useState(false);
+ const [providerOpen,setProviderOpen]=useState(false);
+ const [inventoryOpen,setInventoryOpen]=useState(false);
  const [detailsListingId,setDetailsListingId]=useState<number|null>(null);
  const [bookingBusy,setBookingBusy]=useState<number|null>(null);
  useEffect(()=>{api.get<{results?:Listing[]}|Listing[]>('/property/listings/public/').then(data=>setListings(Array.isArray(data)?data:(data.results||[]))).catch(e=>setError(msg(e))).finally(()=>setLoading(false));},[]);
