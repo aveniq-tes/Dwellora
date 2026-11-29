@@ -339,6 +339,7 @@ class ReservationConversationReadReceiptTests(InventoryModelFixture):
 
     def test_read_cursor_rejects_message_from_another_reservation(self):
         other_reservation = self.make_reservation()
+        other_reservation.save()
         foreign_message = ReservationMessage.objects.create(
             reservation=other_reservation,
             sender=self.lister,
