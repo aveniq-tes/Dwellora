@@ -25,7 +25,7 @@ def _new_recovery_codes():
 def setup(request):
     if not _staff_only(request):
         return HttpResponseForbidden()
-    device = AdminMFADevice.objects.select_for_update().filter(user=request.user, is_confirmed=True).first()
+    device = AdminMFADevice.objects.filter(user=request.user, is_confirmed=True).first()
     if device:
         return redirect("admin-mfa-verify")
 
@@ -67,7 +67,7 @@ def setup(request):
 def verify(request):
     if not _staff_only(request):
         return HttpResponseForbidden()
-    device = AdminMFADevice.objects.filter(user=request.user, is_confirmed=True).first()
+    device = AdminMFADevice.objects.select_for_update().filter(user=request.user, is_confirmed=True).first()
     if not device:
         return redirect("admin-mfa-setup")
 
@@ -106,6 +106,7 @@ def verify(request):
                 device.locked_until = None
                 device.save(update_fields=["recovery_codes", "failed_attempts", "locked_until", "updated_at"])
                 request.session["admin_mfa_verified_at"] = now.timestamp()
+                request.session["admin_mfa_device_id"] = device.pk
                 return redirect("admin:index")
 
             device.failed_attempts += 1
