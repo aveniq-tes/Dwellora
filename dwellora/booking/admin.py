@@ -6,6 +6,7 @@ from .models import (
     HostelBooking,
     Reservation,
     ReservationAllocation,
+    ReservationStatusEvent,
 )
 
 
@@ -44,3 +45,20 @@ class ReservationAdmin(admin.ModelAdmin):
     search_fields = ("customer__username", "listing__headline", "listing__property__title")
     readonly_fields = ("created_at", "updated_at")
     inlines = (ReservationAllocationInline,)
+
+
+@admin.register(ReservationStatusEvent)
+class ReservationStatusEventAdmin(admin.ModelAdmin):
+    list_display = ("reservation", "event_type", "from_status", "to_status", "actor", "created_at")
+    list_filter = ("event_type", "to_status", "created_at")
+    search_fields = ("reservation__id", "actor__username", "note")
+    readonly_fields = ("reservation", "event_type", "from_status", "to_status", "actor", "note", "created_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
