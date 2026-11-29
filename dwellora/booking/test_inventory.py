@@ -17,6 +17,7 @@ from .inventory_models import (
     BookableResource,
     Reservation,
     ReservationAllocation,
+    ReservationStatusEvent,
 )
 
 
@@ -391,3 +392,36 @@ class ReservationServiceTests(InventoryModelFixture):
                 start_date=date(2027, 2, 10),
                 end_date=date(2027, 2, 12),
             )
+
+
+class ReservationStatusHistoryTests(InventoryModelFixture):
+    def test_temporary_hold_records_creation_event(self):
+        from .services import create_temporary_hold
+
+        hold = create_temporary_hold(
+            customer=self.customer,
+            resource_id=self.resource.pk,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        event = hold.status_events.get()
+        self.assertEqual(event.event_type, ReservationStatusEvent.EventType.CREATED)
+        self.assertEqual(event.to_status, Reservation.Status.HELD)
+        self.assertEqual(event.actor_id, self.customer.pk)
+
+    def test_status_history_cannot_be_edited_or_deleted(self):
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from .services import create_temporary_hold
+
+        hold = create_temporary_hold(
+            customer=self.customer,
+            resource_id=self.resource.pk,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        event = hold.status_events.get()
+        event.note = "Changed after the fact"
+        with self.assertRaises(DjangoValidationError):
+            event.save()
+        with self.assertRaises(DjangoValidationError):
+            event.delete()
