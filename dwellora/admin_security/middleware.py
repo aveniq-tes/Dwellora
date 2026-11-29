@@ -27,16 +27,18 @@ class AdminMFARequiredMiddleware(MiddlewareMixin):
         if not user.is_active or not user.is_staff:
             return HttpResponseNotFound()
 
+        device = AdminMFADevice.objects.filter(user=user, is_confirmed=True).first()
         verified_at = request.session.get("admin_mfa_verified_at")
-        if verified_at:
+        verified_device_id = request.session.get("admin_mfa_device_id")
+        if device and verified_at and verified_device_id == device.pk:
             try:
                 verified_time = datetime.fromtimestamp(float(verified_at), tz=datetime_timezone.utc)
             except (TypeError, ValueError, OverflowError):
                 verified_time = None
             if verified_time and timezone.now() - verified_time < self.SESSION_MAX_AGE:
                 return None
-            request.session.pop("admin_mfa_verified_at", None)
 
-        device = AdminMFADevice.objects.filter(user=user, is_confirmed=True).first()
+        request.session.pop("admin_mfa_verified_at", None)
+        request.session.pop("admin_mfa_device_id", None)
         target = "admin-mfa-verify" if device else "admin-mfa-setup"
         return redirect(target)
