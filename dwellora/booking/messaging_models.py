@@ -54,3 +54,54 @@ class ReservationMessage(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ValidationError("Reservation messages cannot be deleted.")
+
+
+class ReservationConversationState(models.Model):
+    """Per-participant read cursor for a private reservation conversation."""
+
+    reservation = models.ForeignKey(
+        "booking.Reservation",
+        on_delete=models.CASCADE,
+        related_name="conversation_states",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="reservation_conversation_states",
+    )
+    last_read_message = models.ForeignKey(
+        ReservationMessage,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="read_by_states",
+    )
+    last_read_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "booking_reservation_conversation_state"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["reservation", "user"],
+                name="unique_reservation_conversation_reader",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["user", "updated_at"], name="res_conv_state_user_idx"),
+        ]
+
+    def clean(self):
+        super().clean()
+        if (
+            self.last_read_message_id
+            and self.reservation_id
+            and self.last_read_message.reservation_id != self.reservation_id
+        ):
+            raise ValidationError({
+                "last_read_message": "The read cursor must belong to this reservation."
+            })
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
