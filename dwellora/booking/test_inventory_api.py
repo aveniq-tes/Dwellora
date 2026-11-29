@@ -9,6 +9,7 @@ from .inventory_views import (
     ManagedListingReservationListView,
     ManagedAccommodationTypeListCreateView,
     ManagedResourceListCreateView,
+    ManagedResourceDetailView,
     ReservationRejectView,
     ReservationStatusHistoryView,
     MyReservationDetailView,
@@ -238,6 +239,36 @@ class InventoryManagementAPITests(InventoryModelFixture):
                 code="ROOM-102",
             ).exists()
         )
+
+    def test_manager_cannot_reduce_capacity_below_existing_overlapping_holds(self):
+        from .services import create_temporary_hold
+
+        shared = BookableResource.objects.create(
+            accommodation_type=self.accommodation_type,
+            code="DORM-SHARED",
+            resource_kind=BookableResource.ResourceKind.SPACE,
+            inventory_mode=BookableResource.InventoryMode.CAPACITY,
+            capacity=5,
+        )
+        create_temporary_hold(
+            customer=self.customer,
+            resource_id=shared.pk,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+            quantity=3,
+        )
+        request = self.factory.patch(
+            f"/api/booking/listings/{self.listing.pk}/inventory/resources/{shared.pk}/",
+            {"capacity": 2},
+            format="json",
+        )
+        force_authenticate(request, user=self.lister)
+        response = ManagedResourceDetailView.as_view()(
+            request, listing_pk=self.listing.pk, resource_pk=shared.pk
+        )
+        self.assertEqual(response.status_code, 400)
+        shared.refresh_from_db()
+        self.assertEqual(shared.capacity, 5)
 
     def test_manager_can_reject_a_temporary_hold_and_history_is_recorded(self):
         from .services import create_temporary_hold
