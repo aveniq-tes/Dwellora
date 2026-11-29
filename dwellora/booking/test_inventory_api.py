@@ -15,6 +15,7 @@ from .inventory_views import (
     MyReservationDetailView,
     MyReservationListView,
     PublicListingInventoryView,
+    PublicListingAvailabilityView,
     ReservationCancelView,
     ReservationConfirmView,
     ReservationHoldCreateView,
@@ -333,3 +334,49 @@ class InventoryManagementAPITests(InventoryModelFixture):
         force_authenticate(request, user=self.other_user)
         denied = ReservationStatusHistoryView.as_view()(request, pk=hold.pk)
         self.assertEqual(denied.status_code, 403)
+
+
+class PublicAvailabilityAPITests(InventoryModelFixture):
+    def setUp(self):
+        super().setUp()
+        from property.listing_models import Listing
+        Listing.objects.filter(pk=self.listing.pk).update(status=Listing.Status.PUBLISHED)
+        self.factory = APIRequestFactory()
+
+    def test_public_availability_returns_quote_and_available_capacity(self):
+        request = self.factory.get(
+            f"/api/booking/listings/{self.listing.pk}/availability/",
+            {"start_date": "2027-02-10", "end_date": "2027-02-12", "quantity": 1},
+        )
+        response = PublicListingAvailabilityView.as_view()(request, listing_pk=self.listing.pk)
+        self.assertEqual(response.status_code, 200)
+        item = response.data["accommodation_types"][0]["resources"][0]
+        self.assertTrue(item["available"])
+        self.assertEqual(item["available_quantity"], 1)
+        self.assertEqual(item["quoted_total"], "900.00")
+
+    def test_active_hold_reduces_public_available_capacity(self):
+        from .services import create_temporary_hold
+        create_temporary_hold(
+            customer=self.customer,
+            resource_id=self.resource.pk,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        request = self.factory.get(
+            f"/api/booking/listings/{self.listing.pk}/availability/",
+            {"start_date": "2027-02-10", "end_date": "2027-02-12"},
+        )
+        response = PublicListingAvailabilityView.as_view()(request, listing_pk=self.listing.pk)
+        item = response.data["accommodation_types"][0]["resources"][0]
+        self.assertFalse(item["available"])
+        self.assertEqual(item["available_quantity"], 0)
+        self.assertIsNone(item["quoted_total"])
+
+    def test_invalid_dates_return_validation_error(self):
+        request = self.factory.get(
+            f"/api/booking/listings/{self.listing.pk}/availability/",
+            {"start_date": "2027-02-12", "end_date": "2027-02-10"},
+        )
+        response = PublicListingAvailabilityView.as_view()(request, listing_pk=self.listing.pk)
+        self.assertEqual(response.status_code, 400)
