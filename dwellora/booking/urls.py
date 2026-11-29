@@ -23,6 +23,7 @@ from .inventory_views import (
     MyReservationDetailView,
     MyReservationListView,
     PublicListingInventoryView,
+    PublicListingAvailabilityView,
     ReservationCancelView,
     ReservationConfirmView,
     ReservationRejectView,
@@ -33,6 +34,7 @@ from .inventory_views import (
 urlpatterns += [
     # Unified accommodation inventory and reservation API.
     path("listings/<int:listing_pk>/inventory/", PublicListingInventoryView.as_view(), name="listing_inventory"),
+    path("listings/<int:listing_pk>/availability/", PublicListingAvailabilityView.as_view(), name="listing_availability"),
     path("listings/<int:listing_pk>/reservations/", ManagedListingReservationListView.as_view(), name="managed_listing_reservations"),
     path("reservations/holds/", ReservationHoldCreateView.as_view(), name="reservation_hold_create"),
     path("reservations/mine/", MyReservationListView.as_view(), name="my_reservations"),
