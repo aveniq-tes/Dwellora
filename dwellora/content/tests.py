@@ -1,0 +1,74 @@
+from datetime import timedelta
+
+from django.core.exceptions import ValidationError
+from django.test import TestCase
+from django.utils import timezone
+
+from .models import AnnouncementBanner, FAQ, NavigationItem, NavigationMenu, Page, PageRevision
+
+
+class ContentManagementTests(TestCase):
+    def test_page_generates_unique_slug_from_title(self):
+        first = Page.objects.create(title="About Dwellora", body="First page")
+        second = Page.objects.create(title="About Dwellora", body="Second page")
+        self.assertEqual(first.slug, "about-dwellora")
+        self.assertEqual(second.slug, "about-dwellora-2")
+
+    def test_publish_sets_timestamp_and_unpublish_returns_to_draft(self):
+        page = Page.objects.create(title="Terms", body="Terms and conditions")
+        page.publish()
+        page.refresh_from_db()
+        self.assertEqual(page.status, Page.Status.PUBLISHED)
+        self.assertIsNotNone(page.published_at)
+        page.unpublish()
+        page.refresh_from_db()
+        self.assertEqual(page.status, Page.Status.DRAFT)
+        self.assertIsNone(page.published_at)
+
+    def test_empty_page_cannot_be_published(self):
+        page = Page.objects.create(title="Empty page", body=" ")
+        with self.assertRaises(ValidationError):
+            page.publish()
+
+    def test_revisions_are_immutable(self):
+        page = Page.objects.create(title="Privacy", body="Initial text")
+        revision = PageRevision.objects.create(
+            page=page,
+            revision_number=1,
+            title=page.title,
+            summary=page.summary,
+            body=page.body,
+        )
+        revision.body = "Changed"
+        with self.assertRaises(ValidationError):
+            revision.save()
+        with self.assertRaises(ValidationError):
+            revision.delete()
+
+    def test_navigation_item_requires_exactly_one_destination(self):
+        menu = NavigationMenu.objects.create(name="Primary")
+        item = NavigationItem(menu=menu, label="Home")
+        with self.assertRaises(ValidationError):
+            item.full_clean()
+
+    def test_active_navigation_cannot_link_to_draft_page(self):
+        menu = NavigationMenu.objects.create(name="Primary")
+        page = Page.objects.create(title="Draft page", body="Draft")
+        item = NavigationItem(menu=menu, label="Draft", page=page)
+        with self.assertRaises(ValidationError):
+            item.full_clean()
+
+    def test_announcement_end_must_follow_start(self):
+        start = timezone.now()
+        banner = AnnouncementBanner(
+            title="Notice",
+            message="Scheduled maintenance",
+            starts_at=start,
+            ends_at=start - timedelta(minutes=1),
+        )
+        with self.assertRaises(ValidationError):
+            banner.full_clean()
+
+    def test_faq_is_unpublished_by_default(self):
+        faq = FAQ.objects.create(question="How do I book?", answer="Choose a listing.")
+        self.assertFalse(faq.is_published)
