@@ -64,7 +64,7 @@ class Migration(migrations.Migration):
                 ("customer", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="accommodation_reservations", to=settings.AUTH_USER_MODEL)),
                 ("listing", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="reservations", to="property.listing")),
             ],
-            options={"db_table": "booking_reservation", "ordering": ["-created_at"], "indexes": [models.Index(fields=["customer", "status", "created_at"], name="reservation_customer_status_idx"), models.Index(fields=["listing", "status", "start_date", "end_date"], name="reservation_listing_dates_idx")]},
+            options={"db_table": "booking_reservation", "ordering": ["-created_at"], "indexes": [models.Index(fields=["customer", "status", "created_at"], name="reservation_customer_idx"), models.Index(fields=["listing", "status", "start_date", "end_date"], name="reservation_listing_dates_idx")]},
         ),
         migrations.CreateModel(
             name="ReservationAllocation",
