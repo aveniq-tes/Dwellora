@@ -154,6 +154,13 @@ class ReservationNotification(models.Model):
         db_table = "booking_reservation_notification"
         ordering = ["-created_at", "-pk"]
         constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(message__isnull=False, status_event__isnull=True)
+                    | models.Q(message__isnull=True, status_event__isnull=False)
+                ),
+                name="reservation_notification_one_source",
+            ),
             models.UniqueConstraint(
                 fields=["recipient", "message", "event_type"],
                 condition=models.Q(message__isnull=False),
