@@ -146,3 +146,16 @@ class ContentManagementTests(TestCase):
         self.assertEqual(latest.slug, "about-dwellora-updated")
         self.assertEqual(latest.body, "Second version")
         self.assertEqual(latest.canonical_url, "https://example.test/about-updated")
+
+
+    def test_unfold_admin_dashboard_renders_for_staff_superuser(self):
+        editor = Profile.objects.create_superuser(
+            username="cms-admin",
+            password="safe-test-password",
+            bio="Dwellora administrator",
+        )
+        self.client.force_login(editor)
+        response = self.client.get("/admin/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Dwellora operations")
+        self.assertContains(response, "Content management")
