@@ -11,6 +11,8 @@ class ReservationMessagingAPITests(InventoryModelFixture):
     def setUp(self):
         super().setUp()
         self.factory = APIRequestFactory()
+        from accounts.models import Profile
+        self.other_user = Profile.objects.create_user(username="messaging_other", password="A-strong-password-948!", bio="Other")
         self.reservation = self.make_reservation()
         self.reservation.save()
 
