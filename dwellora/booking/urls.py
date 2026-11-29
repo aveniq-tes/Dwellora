@@ -14,6 +14,8 @@ urlpatterns = [
     path('hostel_delete/<int:pk>/', HostelBookingDestroyView.as_view(), name='hostel_booking_destroy'),
 ]
 
+from .messaging_views import ReservationMessagesView
+
 from .inventory_views import (
     ManagedListingReservationListView,
     ManagedAccommodationTypeListCreateView,
@@ -29,9 +31,9 @@ from .inventory_views import (
     ReservationRejectView,
     ReservationStatusHistoryView,
     ReservationHoldCreateView,
+    ManagedReservationBlockListCreateView,
+    ManagedReservationBlockDetailView,
 )
-
-from .messaging_views import ReservationMessagesView
 
 urlpatterns += [
     # Unified accommodation inventory and reservation API.
@@ -53,4 +55,6 @@ urlpatterns += [
     path("listings/<int:listing_pk>/inventory/resources/<int:resource_pk>/", ManagedResourceDetailView.as_view(), name="managed_resource_detail"),
     path("reservations/<int:pk>/reject/", ReservationRejectView.as_view(), name="reservation_reject"),
     path("reservations/<int:pk>/history/", ReservationStatusHistoryView.as_view(), name="reservation_status_history"),
+    path("listings/<int:listing_pk>/calendar/blocks/", ManagedReservationBlockListCreateView.as_view(), name="managed_reservation_blocks"),
+    path("listings/<int:listing_pk>/calendar/blocks/<int:block_pk>/", ManagedReservationBlockDetailView.as_view(), name="managed_reservation_block_detail"),
 ]
