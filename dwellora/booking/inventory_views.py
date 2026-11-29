@@ -12,14 +12,19 @@ from property.listing_views import public_listing_queryset
 from .inventory_models import AccommodationType, BookableResource, Reservation
 from .inventory_serializers import (
     AccommodationTypeSerializer,
+    AccommodationTypeWriteSerializer,
+    BookableResourceWriteSerializer,
+    BookableResourceSummarySerializer,
     ReservationHoldCreateSerializer,
     ReservationSerializer,
+    ReservationStatusEventSerializer,
 )
 from .services import (
     can_manage_listing,
     cancel_reservation,
     confirm_reservation,
     create_temporary_hold,
+    reject_reservation,
 )
 
 
@@ -114,7 +119,7 @@ class ReservationConfirmView(APIView):
     def post(self, request, pk):
         reservation = get_object_or_404(Reservation, pk=pk, customer=request.user)
         try:
-            reservation = confirm_reservation(reservation_id=reservation.pk)
+            reservation = confirm_reservation(reservation_id=reservation.pk, actor=request.user)
         except DjangoValidationError as exc:
             return validation_error_response(exc)
         reservation = (
@@ -172,3 +177,140 @@ class ManagedListingReservationListView(generics.ListAPIView):
             .prefetch_related("allocations__resource__accommodation_type")
             .order_by("-created_at")
         )
+
+
+class ManagedAccommodationTypeListCreateView(APIView):
+    """List and create accommodation categories for a listing the user manages."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_listing(self, listing_pk, user):
+        listing = get_object_or_404(Listing.objects.select_related("authorization"), pk=listing_pk)
+        if not can_manage_listing(user, listing):
+            raise PermissionDenied("You are not authorised to manage this listing's inventory.")
+        return listing
+
+    def get(self, request, listing_pk):
+        listing = self.get_listing(listing_pk, request.user)
+        queryset = AccommodationType.objects.filter(listing=listing).prefetch_related("resources")
+        return Response(AccommodationTypeSerializer(queryset, many=True).data)
+
+    def post(self, request, listing_pk):
+        listing = self.get_listing(listing_pk, request.user)
+        if listing.offer_type == Listing.OfferType.SALE:
+            return Response({"detail": "Sale listings cannot have accommodation inventory."}, status=400)
+        serializer = AccommodationTypeWriteSerializer(
+            data=request.data,
+            context={"listing": listing},
+        )
+        serializer.is_valid(raise_exception=True)
+        category = serializer.save(listing=listing)
+        return Response(AccommodationTypeSerializer(category).data, status=status.HTTP_201_CREATED)
+
+
+class ManagedAccommodationTypeDetailView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def patch(self, request, listing_pk, type_pk):
+        listing = get_object_or_404(Listing.objects.select_related("authorization"), pk=listing_pk)
+        if not can_manage_listing(request.user, listing):
+            raise PermissionDenied("You are not authorised to manage this listing's inventory.")
+        category = get_object_or_404(AccommodationType, pk=type_pk, listing=listing)
+        serializer = AccommodationTypeWriteSerializer(
+            category,
+            data=request.data,
+            partial=True,
+            context={"listing": listing},
+        )
+        serializer.is_valid(raise_exception=True)
+        category = serializer.save()
+        return Response(AccommodationTypeSerializer(category).data)
+
+
+class ManagedResourceListCreateView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_context(self, request, listing_pk, type_pk):
+        listing = get_object_or_404(Listing.objects.select_related("authorization"), pk=listing_pk)
+        if not can_manage_listing(request.user, listing):
+            raise PermissionDenied("You are not authorised to manage this listing's inventory.")
+        category = get_object_or_404(AccommodationType, pk=type_pk, listing=listing)
+        return category
+
+    def get(self, request, listing_pk, type_pk):
+        category = self.get_context(request, listing_pk, type_pk)
+        resources = category.resources.all()
+        return Response(BookableResourceSummarySerializer(resources, many=True).data)
+
+    def post(self, request, listing_pk, type_pk):
+        category = self.get_context(request, listing_pk, type_pk)
+        serializer = BookableResourceWriteSerializer(
+            data=request.data,
+            context={"accommodation_type": category},
+        )
+        serializer.is_valid(raise_exception=True)
+        resource = serializer.save(accommodation_type=category)
+        return Response(BookableResourceSummarySerializer(resource).data, status=status.HTTP_201_CREATED)
+
+
+class ManagedResourceDetailView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def patch(self, request, listing_pk, resource_pk):
+        listing = get_object_or_404(Listing.objects.select_related("authorization"), pk=listing_pk)
+        if not can_manage_listing(request.user, listing):
+            raise PermissionDenied("You are not authorised to manage this listing's inventory.")
+        resource = get_object_or_404(
+            BookableResource,
+            pk=resource_pk,
+            accommodation_type__listing=listing,
+        )
+        serializer = BookableResourceWriteSerializer(
+            resource,
+            data=request.data,
+            partial=True,
+            context={"accommodation_type": resource.accommodation_type},
+        )
+        serializer.is_valid(raise_exception=True)
+        resource = serializer.save()
+        return Response(BookableResourceSummarySerializer(resource).data)
+
+
+class ReservationRejectView(APIView):
+    """Allow a current listing manager to reject a temporary hold."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        note = request.data.get("note", "")
+        if not isinstance(note, str) or len(note) > 1000:
+            return Response({"note": "Use a text note of at most 1000 characters."}, status=400)
+        reservation = get_object_or_404(Reservation, pk=pk)
+        if not can_manage_listing(request.user, reservation.listing):
+            raise PermissionDenied("You are not authorised to manage this reservation.")
+        try:
+            reservation = reject_reservation(
+                reservation_id=reservation.pk,
+                actor=request.user,
+                note=note,
+            )
+        except DjangoValidationError as exc:
+            return validation_error_response(exc)
+        return Response(ReservationSerializer(reservation).data)
+
+
+class ReservationStatusHistoryView(generics.ListAPIView):
+    serializer_class = ReservationStatusEventSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        reservation = get_object_or_404(
+            Reservation.objects.select_related("listing__authorization"),
+            pk=self.kwargs["pk"],
+        )
+        if (
+            reservation.customer_id != self.request.user.pk
+            and not can_manage_listing(self.request.user, reservation.listing)
+        ):
+            raise PermissionDenied("You are not authorised to view this reservation's history.")
+        return reservation.status_events.select_related("actor").all()
