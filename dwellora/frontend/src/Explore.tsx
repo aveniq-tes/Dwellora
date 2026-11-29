@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from './lib/api';
-import ProviderReservations from './ProviderReservations';\nimport InventoryManager from './InventoryManager';
+import ProviderReservations from './ProviderReservations';
+import InventoryManager from './InventoryManager';
 import ListingDetails from './ListingDetails';
 
 type Listing = {
