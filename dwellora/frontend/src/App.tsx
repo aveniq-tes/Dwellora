@@ -4,6 +4,7 @@ import { create, remove } from './lib/services';
 import { endpoints } from './lib/endpoints';
 import { useRecords } from './hooks/useRecords';
 import type { ApiRecord, Profile } from './types/api';
+import Explore from './Explore';
 
 const configs = {
   properties: { label: 'Properties', fields: ['title', 'property_type', 'region', 'city', 'furnished', 'parking', 'water_available', 'internet_available', 'kitchen_available'] },
@@ -160,6 +161,7 @@ export default function App() {
   const [user,setUser]=useState<Profile|null>(null);
   const [booting,setBooting]=useState(true);
   const [resource,setResource]=useState<Resource>('properties');
+  const [screen,setScreen]=useState<'explore'|'workspace'>('explore');
 
   async function loadProfile() {
     const profiles=await api.get<Profile[]>(endpoints.accounts.list);
@@ -179,11 +181,11 @@ export default function App() {
   async function authenticated(){await loadProfile();}
 
   if(booting)return <div className="boot-screen"><span className="brand-mark">DW</span><p>Connecting to Dwellora…</p></div>;
-  if(!user)return <AuthScreen onAuthenticated={authenticated}/>;
+  if(!user)return screen==='explore'?<Explore onSignIn={()=>setScreen('workspace')}/>:<><button className="back-to-explore" onClick={()=>setScreen('explore')}>← Browse without signing in</button><AuthScreen onAuthenticated={authenticated}/></>;
 
   const visible=(Object.keys(configs) as Resource[]).filter(item=>item!=='bookings'||user.is_staff===true);
   return <>
-    <aside><div className="brand"><span>DW</span><div>Dwellora<small>PROPERTY WORKSPACE</small></div></div><nav>{visible.map(item=><button className={resource===item?'active':''} onClick={()=>setResource(item)} key={item}>{configs[item].label}</button>)}</nav><div className="nav-note"><strong>{user.username}</strong><small>{user.email||'Dwellora member'}</small></div></aside>
-    <main><header><div><span className="kicker">OPERATIONS</span><strong>Property workspace</strong></div><div className="header-user"><span>{user.is_staff?'Staff account':'Member account'}</span><button className="secondary" onClick={signOut}>Sign out</button></div></header><ResourcePage resource={resource} user={user}/></main>
+    <aside><div className="brand"><span>DW</span><div>Dwellora<small>PROPERTY WORKSPACE</small></div></div><nav><button className={screen==='explore'?'active':''} onClick={()=>setScreen('explore')}>Explore stays</button><button className={screen==='workspace'?'active':''} onClick={()=>setScreen('workspace')}>My workspace</button>{visible.map(item=><button className={resource===item?'active':''} onClick={()=>setResource(item)} key={item}>{configs[item].label}</button>)}</nav><div className="nav-note"><strong>{user.username}</strong><small>{user.email||'Dwellora member'}</small></div></aside>
+    <main>{screen==='explore'?<Explore onSignIn={()=>setScreen('workspace')}/>:<><header><div><span className="kicker">OPERATIONS</span><strong>Property workspace</strong></div><div className="header-user"><span>{user.is_staff?'Staff account':'Member account'}</span><button className="secondary" onClick={signOut}>Sign out</button></div></header><ResourcePage resource={resource} user={user}/></>}</main>
   </>;
 }
