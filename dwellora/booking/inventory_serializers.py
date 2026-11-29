@@ -11,6 +11,7 @@ from .inventory_models import (
     Reservation,
     ReservationAllocation,
     ReservationStatusEvent,
+    ReservationBlock,
 )
 
 
@@ -134,6 +135,26 @@ class BookableResourceWriteSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({
                     "capacity": "Capacity cannot be reduced below existing overlapping reservations."
                 })
+        return attrs
+
+
+class ReservationBlockSerializer(serializers.ModelSerializer):
+    resource_code = serializers.CharField(source="resource.code", read_only=True, allow_null=True)
+
+    class Meta:
+        model = ReservationBlock
+        fields = ("id", "listing", "resource", "resource_code", "start_date", "end_date", "reason", "created_by", "created_at")
+        read_only_fields = ("id", "listing", "created_by", "created_at", "resource_code")
+
+    def validate(self, attrs):
+        start = attrs.get("start_date", self.instance.start_date if self.instance else None)
+        end = attrs.get("end_date", self.instance.end_date if self.instance else None)
+        if start and end and end <= start:
+            raise serializers.ValidationError({"end_date": "Block end date must be after start date."})
+        resource = attrs.get("resource", self.instance.resource if self.instance else None)
+        listing = self.context["listing"]
+        if resource and resource.accommodation_type.listing_id != listing.pk:
+            raise serializers.ValidationError({"resource": "Choose inventory belonging to this listing."})
         return attrs
 
 
