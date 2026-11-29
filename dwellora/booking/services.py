@@ -142,9 +142,8 @@ def confirm_reservation(*, reservation_id):
         raise ValidationError("Only an active temporary hold can be confirmed.")
     now = timezone.now()
     if not reservation.expires_at or reservation.expires_at <= now:
-        reservation.status = Reservation.Status.EXPIRED
-        reservation.expires_at = None
-        reservation.save(update_fields=["status", "expires_at", "updated_at"])
+        # Do not persist a status change and then raise inside this atomic block:
+        # the exception would roll the update back. The expiry cleanup handles it.
         raise ValidationError("This temporary hold has expired.")
     if reservation.listing.status != "published":
         raise ValidationError("The listing is no longer published.")
