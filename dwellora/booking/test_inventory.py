@@ -448,3 +448,50 @@ class ReservationStatusHistoryTests(InventoryModelFixture):
             event.save()
         with self.assertRaises(DjangoValidationError):
             event.delete()
+
+
+class ReservationHoldExpiryCommandTests(InventoryModelFixture):
+    def setUp(self):
+        super().setUp()
+        Listing.objects.filter(pk=self.listing.pk).update(status=Listing.Status.PUBLISHED)
+
+    def test_dry_run_reports_elapsed_holds_without_mutating(self):
+        from io import StringIO
+        from django.core.management import call_command
+        from .services import create_temporary_hold
+
+        hold = create_temporary_hold(
+            customer=self.customer,
+            resource_id=self.resource.pk,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        Reservation.objects.filter(pk=hold.pk).update(
+            expires_at=timezone.now() - timedelta(minutes=1)
+        )
+        output = StringIO()
+        call_command("expire_reservation_holds", dry_run=True, stdout=output)
+        hold.refresh_from_db()
+        self.assertEqual(hold.status, Reservation.Status.HELD)
+        self.assertIn("1 elapsed hold", output.getvalue())
+
+    def test_command_expires_holds_and_records_history(self):
+        from io import StringIO
+        from django.core.management import call_command
+        from .services import create_temporary_hold
+
+        hold = create_temporary_hold(
+            customer=self.customer,
+            resource_id=self.resource.pk,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        Reservation.objects.filter(pk=hold.pk).update(
+            expires_at=timezone.now() - timedelta(minutes=1)
+        )
+        output = StringIO()
+        call_command("expire_reservation_holds", stdout=output)
+        hold.refresh_from_db()
+        self.assertEqual(hold.status, Reservation.Status.EXPIRED)
+        self.assertEqual(hold.status_events.count(), 2)
+        self.assertIn("Expired 1", output.getvalue())
