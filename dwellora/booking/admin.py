@@ -1,4 +1,5 @@
 from django.contrib import admin
+from unfold.admin import ModelAdmin, TabularInline
 
 from .models import (
     AccommodationType,
@@ -11,13 +12,13 @@ from .models import (
 
 
 @admin.register(HostelBooking)
-class HostelBookingAdmin(admin.ModelAdmin):
+class HostelBookingAdmin(ModelAdmin):
     list_display = ("id", "hostel", "start_date", "end_date", "created_at")
     list_filter = ("start_date", "end_date")
     search_fields = ("hostel__unit_name",)
 
 
-class ReservationAllocationInline(admin.TabularInline):
+class ReservationAllocationInline(TabularInline):
     model = ReservationAllocation
     extra = 0
     autocomplete_fields = ("resource",)
