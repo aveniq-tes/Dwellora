@@ -77,12 +77,25 @@ class ReservationMessagesView(ReservationParticipantView):
             reservation=reservation,
             user=request.user,
         ).first()
+        # The other side is the customer for a provider, or any authorised
+        # provider participant for the customer. Only expose the cursor, not
+        # the other participant's account identity.
+        counterparty_state = (
+            ReservationConversationState.objects.filter(reservation=reservation)
+            .exclude(user=request.user)
+            .exclude(last_read_message__isnull=True)
+            .order_by("-last_read_message_id")
+            .first()
+        )
         return Response({
             "results": ReservationMessageSerializer(page, many=True).data,
             "has_more": has_more,
             "next_before": page[0].pk if has_more and page else None,
             "unread_count": self.unread_count(reservation, request.user, state),
             "read_through_message_id": state.last_read_message_id if state else None,
+            "counterparty_read_through_message_id": (
+                counterparty_state.last_read_message_id if counterparty_state else None
+            ),
         })
 
     def post(self, request, pk):
