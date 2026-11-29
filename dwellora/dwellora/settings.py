@@ -140,6 +140,7 @@ UNFOLD = {
     "SITE_SUBHEADER": "Marketplace operations",
     "SITE_SYMBOL": "home_work",
     "SITE_URL": "/",
+    "DASHBOARD_CALLBACK": "content.dashboard.dashboard_callback",
     "SHOW_HISTORY": True,
     "SHOW_VIEW_ON_SITE": True,
     "SIDEBAR": {
