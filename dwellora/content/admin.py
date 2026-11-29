@@ -80,15 +80,20 @@ class PageAdmin(ModelAdmin):
             obj.author = request.user
         with transaction.atomic():
             super().save_model(request, obj, form, change)
+            if change:
+                Page.objects.select_for_update().get(pk=obj.pk)
             latest = PageRevision.objects.filter(page=obj).aggregate(value=Max("revision_number"))["value"] or 0
             PageRevision.objects.create(
                 page=obj,
                 revision_number=latest + 1,
                 title=obj.title,
+                slug=obj.slug,
                 summary=obj.summary,
                 body=obj.body,
                 meta_title=obj.meta_title,
                 meta_description=obj.meta_description,
+                canonical_url=obj.canonical_url,
+                featured_image_url=obj.featured_image_url,
                 saved_by=request.user,
             )
 
