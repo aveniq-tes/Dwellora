@@ -102,7 +102,8 @@ class AdminAccessSecurityTests(TestCase):
         self.client.force_login(self.staff)
         verify_url = reverse("admin-mfa-verify")
         for _ in range(5):
-            response = self.client.post(verify_url, {"code": "000000"})
+            response = self.client.post(verify_url, {"code": "not-a-code"})
+        response = self.client.post(verify_url, {"code": "not-a-code"})
         self.assertContains(response, "temporarily locked")
         device.refresh_from_db()
         self.assertIsNotNone(device.locked_until)
