@@ -409,6 +409,25 @@ class ReservationStatusHistoryTests(InventoryModelFixture):
         self.assertEqual(event.to_status, Reservation.Status.HELD)
         self.assertEqual(event.actor_id, self.customer.pk)
 
+    def test_automatic_hold_expiry_is_recorded_in_history(self):
+        from django.utils import timezone
+        from .services import create_temporary_hold, expire_reservation_holds
+
+        hold = create_temporary_hold(
+            customer=self.customer,
+            resource_id=self.resource.pk,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        Reservation.objects.filter(pk=hold.pk).update(
+            expires_at=timezone.now() - timedelta(minutes=1)
+        )
+        self.assertEqual(expire_reservation_holds(), 1)
+        self.assertEqual(
+            list(hold.status_events.values_list("to_status", flat=True)),
+            [Reservation.Status.HELD, Reservation.Status.EXPIRED],
+        )
+
     def test_status_history_cannot_be_edited_or_deleted(self):
         from django.core.exceptions import ValidationError as DjangoValidationError
         from .services import create_temporary_hold
