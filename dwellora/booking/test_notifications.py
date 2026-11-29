@@ -137,15 +137,16 @@ class ReservationNotificationAPITests(InventoryModelFixture):
             message=message,
         )
         with self.assertRaises(IntegrityError), transaction.atomic():
-            ReservationNotification.objects.create(
-                recipient=self.lister,
-                reservation=self.reservation,
-                message=message,
-            )
+            ReservationNotification.objects.bulk_create([
+                ReservationNotification(
+                    recipient=self.lister,
+                    reservation=self.reservation,
+                    message=message,
+                )
+            ])
 
     def test_inbox_paginates_and_validates_cursor(self):
         self.send_message(self.customer, "First")
-        first = ReservationNotification.objects.get()
         # Add another event with a distinct message while retaining the same
         # recipient and reservation to exercise stable descending cursors.
         second_message = ReservationMessage.objects.create(
