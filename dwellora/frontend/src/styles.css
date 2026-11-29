@@ -122,3 +122,37 @@
 @media(max-width:650px){.provider-reservations{margin:0 12px 24px;padding:18px}.provider-reservations-head{align-items:flex-start;flex-direction:column}.provider-reservation-details{grid-template-columns:repeat(2,minmax(0,1fr))}.provider-toolbar label,.provider-toolbar select{width:100%}.provider-reservation-main{flex-direction:column}}
 
 .charge-row{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;padding:13px 0;border-bottom:1px solid #e8eee8}.charge-row>div{display:grid;gap:5px}.charge-row strong{font-size:12px;color:#284333}.charge-row small{font-size:10px;color:#718178;line-height:1.5}.detail-drawer .detail-summary-grid{margin:18px 0}.detail-drawer .check-availability{margin-top:22px}
+
+/* Provider inventory manager */
+.inventory-manager{max-width:1200px;margin:0 auto 34px;padding:26px clamp(18px,5vw,70px);background:#fff;border:1px solid #e1e8e2;border-radius:14px}
+.inventory-manager-head h2{font-size:26px;letter-spacing:-.04em;margin:4px 0}
+.inventory-manager-head .muted{max-width:680px}
+.inventory-listing-select{display:grid;gap:7px;max-width:520px;margin:20px 0;font-size:11px;font-weight:800;color:#63746a}
+.inventory-listing-select select,.inventory-form input,.inventory-form textarea,.inventory-form select{border:1px solid #dfe7df;border-radius:8px;padding:10px;background:#fff;color:#21372b;width:100%;font:inherit;font-size:13px}
+.inventory-setup-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}
+.inventory-form{border:1px solid #e5ebe5;border-radius:12px;padding:18px;display:grid;gap:12px;align-content:start}
+.inventory-form h3{margin:0;font-size:16px;color:#244333}
+.inventory-form>p{margin:0;color:#75847b;font-size:11px;line-height:1.5}
+.inventory-form label{display:grid;gap:6px;font-size:11px;font-weight:800;color:#617369}
+.inventory-form textarea{min-height:78px;resize:vertical}
+.inventory-form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.inventory-form button{border-radius:8px;padding:11px 14px;background:#1d4432;color:white;font-size:12px;font-weight:800}
+.inventory-form button:disabled{opacity:.5}
+.inventory-notice{background:#eaf5ee;color:#25613d;border:1px solid #cfe6d5;padding:10px 13px;border-radius:8px;font-size:12px}
+.inventory-categories{margin-top:24px}
+.inventory-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.inventory-section-head h3{font-size:17px;margin:0}
+.inventory-category{border:1px solid #e4ebe5;border-radius:12px;padding:17px;margin-bottom:12px}
+.inventory-category-head{display:flex;justify-content:space-between;align-items:flex-start;gap:15px}
+.inventory-category-head h4{font-size:17px;margin:7px 0 5px;color:#244333}
+.inventory-category-head p{font-size:12px;color:#718078;margin:0}
+.inventory-active,.inventory-paused{display:inline-flex;font-size:10px;font-weight:800;border-radius:999px;padding:5px 8px}
+.inventory-active{background:#e8f5ec;color:#27633c}
+.inventory-paused{background:#f4e9e7;color:#985044}
+.inventory-description{font-size:12px;color:#66776c;line-height:1.5}
+.inventory-resource-list{display:grid;gap:8px;margin-top:12px}
+.inventory-resource-row{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;background:#f8faf8;border:1px solid #e9eee9;border-radius:8px;padding:10px 12px}
+.inventory-resource-row>div{display:grid;gap:4px}
+.inventory-resource-row strong{font-size:12px;color:#294433}
+.inventory-resource-row small{font-size:10px;color:#7b8981}
+@media(max-width:760px){.inventory-manager{margin:0 12px 24px;padding:18px}.inventory-setup-grid{grid-template-columns:1fr}.inventory-category-head{flex-direction:column}.inventory-resource-row{grid-template-columns:1fr auto}.inventory-resource-row button{grid-column:2}.inventory-form-row{grid-template-columns:1fr}}

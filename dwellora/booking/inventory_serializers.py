@@ -17,7 +17,7 @@ from .inventory_models import (
 class BookableResourceSummarySerializer(serializers.ModelSerializer):
     class Meta:
         model = BookableResource
-        fields = ("id", "code", "name", "resource_kind", "inventory_mode", "capacity")
+        fields = ("id", "code", "name", "resource_kind", "inventory_mode", "capacity", "is_active")
         read_only_fields = fields
 
 
@@ -28,7 +28,7 @@ class AccommodationTypeSerializer(serializers.ModelSerializer):
         model = AccommodationType
         fields = (
             "id", "name", "description", "pricing_unit", "base_price",
-            "currency", "resources",
+            "currency", "is_active", "resources",
         )
         read_only_fields = fields
 
