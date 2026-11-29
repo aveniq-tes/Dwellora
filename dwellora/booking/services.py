@@ -18,6 +18,7 @@ from .inventory_models import (
     Reservation,
     ReservationAllocation,
     ReservationStatusEvent,
+    ReservationBlock,
 )
 
 
@@ -124,6 +125,13 @@ def create_temporary_hold(
         raise ValidationError("An exclusive resource can only be held once.")
     if quantity < 1 or quantity > resource.capacity:
         raise ValidationError("Requested quantity exceeds the resource capacity.")
+
+    if ReservationBlock.objects.filter(
+        listing=listing,
+        start_date__lt=end_date,
+        end_date__gt=start_date,
+    ).filter(Q(resource__isnull=True) | Q(resource=resource)).exists():
+        raise ValidationError("The provider has blocked these dates for this accommodation.")
 
     quoted_total = calculate_reservation_quote(
         accommodation_type, start_date, end_date, quantity
