@@ -4,7 +4,7 @@ from rest_framework.test import APIRequestFactory, force_authenticate
 from django.test import TestCase
 
 from accounts.models import Profile
-from .inventory_models import AccommodationType, BookableResource, Reservation
+from .inventory_models import AccommodationType, BookableResource, Reservation, ReservationBlock
 from .inventory_views import (
     ManagedListingReservationListView,
     ManagedAccommodationTypeListCreateView,
@@ -380,3 +380,59 @@ class PublicAvailabilityAPITests(InventoryModelFixture):
         )
         response = PublicListingAvailabilityView.as_view()(request, listing_pk=self.listing.pk)
         self.assertEqual(response.status_code, 400)
+
+
+class ProviderCalendarBlockAPITests(InventoryModelFixture):
+    def setUp(self):
+        super().setUp()
+        from property.listing_models import Listing
+        Listing.objects.filter(pk=self.listing.pk).update(status=Listing.Status.PUBLISHED)
+        self.factory = APIRequestFactory()
+
+    def test_manager_can_block_dates_and_public_availability_reflects_it(self):
+        request = self.factory.post(
+            f"/api/booking/listings/{self.listing.pk}/calendar/blocks/",
+            {"start_date":"2027-02-10","end_date":"2027-02-12","reason":"Maintenance"},
+            format="json",
+        )
+        force_authenticate(request,user=self.lister)
+        created=ManagedReservationBlockListCreateView.as_view()(request,listing_pk=self.listing.pk)
+        self.assertEqual(created.status_code,201)
+        request=self.factory.get(f"/api/booking/listings/{self.listing.pk}/availability/?start_date=2027-02-10&end_date=2027-02-12")
+        available=PublicListingAvailabilityView.as_view()(request,listing_pk=self.listing.pk)
+        item=available.data["accommodation_types"][0]["resources"][0]
+        self.assertFalse(item["available"])
+        self.assertEqual(item["available_quantity"],0)
+
+    def test_customer_hold_is_rejected_for_blocked_dates(self):
+        ReservationBlock.objects.create(listing=self.listing,start_date=date(2027,2,10),end_date=date(2027,2,12),reason="Repairs",created_by=self.lister)
+        request=self.factory.post("/api/booking/reservations/holds/",{"resource_id":self.resource.pk,"start_date":"2027-02-10","end_date":"2027-02-12"},format="json")
+        force_authenticate(request,user=self.customer)
+        response=ReservationHoldCreateView.as_view()(request)
+        self.assertEqual(response.status_code,400)
+        self.assertIn("blocked",str(response.data).lower())
+
+    def test_provider_cannot_block_dates_with_active_reservation(self):
+        reservation=self.make_reservation(status=Reservation.Status.CONFIRMED)
+        reservation.save()
+        from .inventory_models import ReservationAllocation
+        ReservationAllocation.objects.create(reservation=reservation,resource=self.resource,quantity=1)
+        request=self.factory.post(f"/api/booking/listings/{self.listing.pk}/calendar/blocks/",{"start_date":"2027-02-10","end_date":"2027-02-12"},format="json")
+        force_authenticate(request,user=self.lister)
+        response=ManagedReservationBlockListCreateView.as_view()(request,listing_pk=self.listing.pk)
+        self.assertEqual(response.status_code,409)
+
+    def test_unrelated_account_cannot_view_or_create_calendar_blocks(self):
+        outsider=Profile.objects.create_user(username="calendar_outsider",password="A-strong-password-948!",bio="No access")
+        request=self.factory.post(f"/api/booking/listings/{self.listing.pk}/calendar/blocks/",{"start_date":"2027-02-10","end_date":"2027-02-12"},format="json")
+        force_authenticate(request,user=outsider)
+        response=ManagedReservationBlockListCreateView.as_view()(request,listing_pk=self.listing.pk)
+        self.assertEqual(response.status_code,403)
+
+    def test_manager_can_remove_block_and_reopen_dates(self):
+        block=ReservationBlock.objects.create(listing=self.listing,start_date=date(2027,2,10),end_date=date(2027,2,12),created_by=self.lister)
+        request=self.factory.delete(f"/api/booking/listings/{self.listing.pk}/calendar/blocks/{block.pk}/")
+        force_authenticate(request,user=self.lister)
+        response=ManagedReservationBlockDetailView.as_view()(request,listing_pk=self.listing.pk,block_pk=block.pk)
+        self.assertEqual(response.status_code,204)
+        self.assertFalse(ReservationBlock.objects.filter(pk=block.pk).exists())
