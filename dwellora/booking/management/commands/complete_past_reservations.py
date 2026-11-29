@@ -1,3 +1,5 @@
+from datetime import date
+
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
@@ -11,7 +13,7 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument(
             "--as-of",
-            type=lambda value: __import__("datetime").date.fromisoformat(value),
+            type=date.fromisoformat,
             help="Optional local date (YYYY-MM-DD) for controlled runs and testing.",
         )
         parser.add_argument(
