@@ -53,7 +53,6 @@ def setup(request):
             )
             request.session.pop("admin_mfa_pending_secret", None)
             request.session["admin_mfa_verified_at"] = timezone.now().timestamp()
-            request.session["admin_mfa_recovery_codes_once"] = recovery_codes
             return render(request, "admin_security/setup_complete.html", {"recovery_codes": recovery_codes})
         error = "That code could not be verified. Check your authenticator and try again."
 
@@ -91,7 +90,7 @@ def verify(request):
                 device.locked_until = None
                 device.save(update_fields=["last_verified_counter", "failed_attempts", "locked_until", "updated_at"])
                 request.session["admin_mfa_verified_at"] = now.timestamp()
-                return redirect(request.GET.get("next") or "admin:index")
+                return redirect("admin:index")
 
             # Recovery codes are single-use and stored only as password hashes.
             matched_index = next((i for i, hashed in enumerate(device.recovery_codes) if check_password(supplied, hashed)), None)
@@ -103,7 +102,7 @@ def verify(request):
                 device.locked_until = None
                 device.save(update_fields=["recovery_codes", "failed_attempts", "locked_until", "updated_at"])
                 request.session["admin_mfa_verified_at"] = now.timestamp()
-                return redirect(request.GET.get("next") or "admin:index")
+                return redirect("admin:index")
 
             device.failed_attempts += 1
             if device.failed_attempts >= 5:
