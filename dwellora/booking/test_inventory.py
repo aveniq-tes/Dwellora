@@ -495,3 +495,63 @@ class ReservationHoldExpiryCommandTests(InventoryModelFixture):
         self.assertEqual(hold.status, Reservation.Status.EXPIRED)
         self.assertEqual(hold.status_events.count(), 2)
         self.assertIn("Expired 1", output.getvalue())
+
+
+
+class ReservationCompletionLifecycleTests(InventoryModelFixture):
+    def setUp(self):
+        super().setUp()
+        Listing.objects.filter(pk=self.listing.pk).update(status=Listing.Status.PUBLISHED)
+
+    def test_past_confirmed_stay_is_completed_and_history_is_appended(self):
+        from .services import complete_past_reservations
+
+        reservation = self.make_reservation(
+            status=Reservation.Status.CONFIRMED,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        reservation.save()
+        self.assertEqual(complete_past_reservations(as_of_date=date(2027, 2, 12)), 1)
+        reservation.refresh_from_db()
+        self.assertEqual(reservation.status, Reservation.Status.COMPLETED)
+        event = reservation.status_events.get(event_type=ReservationStatusEvent.EventType.COMPLETED)
+        self.assertEqual(event.from_status, Reservation.Status.CONFIRMED)
+        self.assertEqual(event.to_status, Reservation.Status.COMPLETED)
+        self.assertIsNone(event.actor_id)
+
+    def test_future_confirmed_stay_is_not_completed(self):
+        from .services import complete_past_reservations
+
+        reservation = self.make_reservation(
+            status=Reservation.Status.CONFIRMED,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        reservation.save()
+        self.assertEqual(complete_past_reservations(as_of_date=date(2027, 2, 11)), 0)
+        reservation.refresh_from_db()
+        self.assertEqual(reservation.status, Reservation.Status.CONFIRMED)
+        self.assertFalse(reservation.status_events.filter(event_type=ReservationStatusEvent.EventType.COMPLETED).exists())
+
+    def test_completion_is_idempotent_and_does_not_complete_holds(self):
+        from .services import complete_past_reservations
+
+        confirmed = self.make_reservation(
+            status=Reservation.Status.CONFIRMED,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        confirmed.save()
+        held = self.make_reservation(
+            status=Reservation.Status.HELD,
+            expires_at=timezone.now() + timedelta(minutes=10),
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        held.save()
+        self.assertEqual(complete_past_reservations(as_of_date=date(2027, 2, 12)), 1)
+        self.assertEqual(complete_past_reservations(as_of_date=date(2027, 2, 12)), 0)
+        held.refresh_from_db()
+        self.assertEqual(held.status, Reservation.Status.HELD)
+        self.assertEqual(confirmed.status_events.filter(event_type=ReservationStatusEvent.EventType.COMPLETED).count(), 1)
