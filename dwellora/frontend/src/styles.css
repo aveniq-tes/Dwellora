@@ -87,3 +87,25 @@
 .detail-price{font-size:25px;font-weight:800;color:#19372d;margin:20px 0}
 .detail-price small{font-size:11px;font-weight:400;color:#75857b}
 @media(max-width:650px){.explore-nav-actions{gap:5px}.bookings-trigger{padding:8px 10px;font-size:10px}.quantity-field{max-width:none}.booking-row{grid-template-columns:1fr auto;gap:9px}.booking-row>strong{grid-column:1}.cancel-booking{grid-column:2;grid-row:2}.my-bookings{margin:0 12px 24px;padding:18px}}
+
+/* Reservation summary and detail timeline */
+.hold-summary{display:grid;gap:4px;margin:12px 0;padding:12px;background:#f1f7f4;border-radius:9px;color:#1b4538}
+.hold-summary span{font-weight:800;font-size:13px}
+.hold-summary small{color:#60766b;font-size:11px;line-height:1.5}
+.hold-countdown{display:block;margin-top:8px;color:#b45309;font-weight:800;font-size:12px}
+.booking-detail-link{background:transparent;color:#0f766e;padding:3px 0;text-align:left;font-size:12px;font-weight:700}
+.booking-detail-link:hover{text-decoration:underline;background:transparent}
+.reservation-detail-overlay{position:fixed;inset:0;z-index:1000;background:#10231d99;backdrop-filter:blur(4px);display:grid;place-items:center;padding:18px}
+.reservation-detail-modal{position:relative;width:min(100%,620px);max-height:min(90vh,800px);overflow:auto;background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:28px;box-shadow:0 25px 80px #081c1540}
+.detail-close{display:block;margin-left:auto;background:#f1f5f3;color:#385348;padding:8px 12px;font-size:12px}
+.reservation-detail-modal h2{font-size:26px;letter-spacing:-.04em;margin:6px 0 22px}
+.detail-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.detail-summary-grid>div{display:grid;gap:7px;background:#f7faf8;border:1px solid #e6eeea;border-radius:11px;padding:14px}
+.detail-summary-grid small{font-size:10px;color:#73847b;text-transform:uppercase;letter-spacing:.1em;font-weight:800}
+.detail-summary-grid strong{font-size:13px;color:#213c30;overflow-wrap:anywhere}
+.reservation-detail-modal h3{margin:24px 0 12px;font-size:15px}
+.reservation-history-item{border-left:2px solid #d4af55;padding:4px 0 14px 14px;margin-left:4px;display:grid;gap:5px}
+.reservation-history-item strong{text-transform:capitalize;color:#274337;font-size:12px}
+.reservation-history-item small{color:#819087;font-size:11px}
+.reservation-history-item p{margin:2px 0;color:#64756b;font-size:12px}
+@media(max-width:600px){.reservation-detail-modal{padding:20px}.detail-summary-grid{grid-template-columns:1fr}.booking-detail-link{font-size:11px}}
