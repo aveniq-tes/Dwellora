@@ -70,7 +70,7 @@ class InventoryModelFixture(TestCase):
 
 class AccommodationTypeTests(InventoryModelFixture):
     def test_same_type_name_cannot_be_repeated_on_one_listing(self):
-        with self.assertRaises(Exception):
+        with self.assertRaises(ValidationError):
             AccommodationType.objects.create(
                 listing=self.listing,
                 name="Standard room",
