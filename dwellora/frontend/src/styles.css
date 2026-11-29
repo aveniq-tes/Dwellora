@@ -156,3 +156,35 @@
 .inventory-resource-row strong{font-size:12px;color:#294433}
 .inventory-resource-row small{font-size:10px;color:#7b8981}
 @media(max-width:760px){.inventory-manager{margin:0 12px 24px;padding:18px}.inventory-setup-grid{grid-template-columns:1fr}.inventory-category-head{flex-direction:column}.inventory-resource-row{grid-template-columns:1fr auto}.inventory-resource-row button{grid-column:2}.inventory-form-row{grid-template-columns:1fr}}
+
+
+/* Private reservation messaging */
+.message-provider-button{display:inline-flex;align-items:center;justify-content:center;background:#1d4635;color:#fff;border-radius:8px;padding:10px 13px;font-size:11px;font-weight:750;margin:10px 0}
+.message-provider-button:hover{background:#285b43}
+.reservation-chat{background:#fff;border:1px solid #e1e8df;border-radius:14px;padding:20px;margin:18px 0;color:#20372a}
+.reservation-chat-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;border-bottom:1px solid #edf1ec;padding-bottom:15px}
+.reservation-chat-head .eyebrow{margin:0 0 5px}
+.reservation-chat-head h3{margin:0 0 5px;font-size:19px;letter-spacing:-.03em}
+.reservation-chat-head small{color:#78867e;font-size:11px;line-height:1.5}
+.chat-close{background:#edf2ed;color:#385244;border-radius:7px;padding:8px 11px;font-size:11px;white-space:nowrap}
+.reservation-chat-messages{display:flex;flex-direction:column;gap:12px;max-height:390px;min-height:130px;overflow:auto;padding:17px 2px}
+.chat-empty{margin:auto;text-align:center;color:#78867e;padding:20px}
+.chat-empty strong{color:#2b4435;font-size:13px}
+.chat-empty p{font-size:11px}
+.chat-message{max-width:min(85%,520px);padding:11px 13px;border-radius:12px;background:#f1f5f0;align-self:flex-start}
+.chat-message.mine{background:#e3efe5;align-self:flex-end}
+.chat-message-meta{display:flex;align-items:center;gap:12px;font-size:10px;color:#6e7d72}
+.chat-message-meta strong{color:#365541}
+.chat-message-meta time{font-size:9px}
+.chat-message p{margin:7px 0 0;color:#243b2e;font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.reservation-chat-compose{border-top:1px solid #edf1ec;padding-top:14px;display:grid;gap:9px}
+.reservation-chat-compose textarea{width:100%;resize:vertical;border:1px solid #dce5dc;border-radius:9px;padding:11px 12px;font:inherit;font-size:12px;color:#243b2e;outline:none}
+.reservation-chat-compose textarea:focus{border-color:#61866b;box-shadow:0 0 0 3px #61866b16}
+.reservation-chat-compose>div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.reservation-chat-compose small{font-size:10px;color:#87948b}
+.reservation-chat-compose button{background:#1d4635;border-radius:8px;padding:10px 14px;font-size:11px}
+.reservation-chat-compose button:disabled{opacity:.5;cursor:not-allowed}
+.reservation-chat-overlay{position:fixed;inset:0;z-index:1200;background:#14291d80;backdrop-filter:blur(3px);display:grid;place-items:center;padding:20px}
+.reservation-chat-overlay .reservation-chat{width:min(680px,100%);max-height:90vh;overflow:auto;box-shadow:0 25px 80px #10241b35}
+.provider-reservations .reservation-chat{margin-top:22px}
+@media(max-width:650px){.reservation-chat{padding:14px}.reservation-chat-compose>div{align-items:flex-start;flex-direction:column}.reservation-chat-compose button{width:100%}.chat-message{max-width:94%}.reservation-chat-overlay{padding:8px}}
