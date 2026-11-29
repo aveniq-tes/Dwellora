@@ -111,6 +111,12 @@ def create_temporary_hold(
         raise ValidationError("Only published listings can be reserved.")
     if listing.offer_type == "sale":
         raise ValidationError("A property listed for sale cannot be reserved.")
+    if not listing.has_current_authority():
+        raise ValidationError("The listing's ownership or management authority is no longer current.")
+    if not listing.costs_disclosed or listing.availability_freshness() != "fresh":
+        raise ValidationError("The listing's availability confirmation or cost disclosure is no longer current.")
+    if listing.expires_at and listing.expires_at <= timezone.now():
+        raise ValidationError("This listing has expired.")
     if resource.inventory_mode == BookableResource.InventoryMode.EXCLUSIVE and quantity != 1:
         raise ValidationError("An exclusive resource can only be held once.")
     if quantity < 1 or quantity > resource.capacity:
