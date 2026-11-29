@@ -23,4 +23,5 @@ from .inventory_models import (  # noqa: E402,F401
     ReservationAllocation,
     ReservationStatusEvent,
 )
+
 from .messaging_models import ReservationMessage  # noqa: E402,F401
