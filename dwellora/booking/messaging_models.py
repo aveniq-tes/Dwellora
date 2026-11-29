@@ -3,12 +3,22 @@ from django.core.exceptions import ValidationError
 from django.db import models
 
 
+class ReservationMessageQuerySet(models.QuerySet):
+    """Block bulk mutations that would bypass model-level immutability."""
+
+    def update(self, **kwargs):
+        raise ValidationError("Reservation messages are append-only.")
+
+    def delete(self):
+        raise ValidationError("Reservation messages cannot be deleted.")
+
+
 class ReservationMessage(models.Model):
     """A private, append-only message exchanged by reservation participants."""
 
     reservation = models.ForeignKey(
         "booking.Reservation",
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="messages",
     )
     sender = models.ForeignKey(
@@ -18,6 +28,8 @@ class ReservationMessage(models.Model):
     )
     body = models.TextField(max_length=4000)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = ReservationMessageQuerySet.as_manager()
 
     class Meta:
         db_table = "booking_reservation_message"
