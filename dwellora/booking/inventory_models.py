@@ -310,3 +310,48 @@ class ReservationStatusEvent(models.Model):
 
     def __str__(self):
         return f"Reservation #{self.reservation_id}: {self.from_status or 'new'} → {self.to_status}"
+
+
+class ReservationBlock(models.Model):
+    """Provider-defined unavailable dates for a listing or a specific resource."""
+    listing = models.ForeignKey(
+        "property.Listing",
+        on_delete=models.CASCADE,
+        related_name="reservation_blocks",
+    )
+    resource = models.ForeignKey(
+        BookableResource,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="reservation_blocks",
+        help_text="Leave empty to block the entire listing's inventory.",
+    )
+    start_date = models.DateField()
+    end_date = models.DateField()
+    reason = models.CharField(max_length=250, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_reservation_blocks",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "booking_reservation_block"
+        ordering = ["start_date", "created_at"]
+        indexes = [models.Index(fields=["listing", "start_date", "end_date"], name="reservation_block_dates_idx")]
+        constraints = [models.CheckConstraint(condition=Q(end_date__gt=F("start_date")), name="reservation_block_end_after_start")]
+
+    def clean(self):
+        super().clean()
+        if self.end_date and self.start_date and self.end_date <= self.start_date:
+            raise ValidationError({"end_date": "Block end date must be after start date."})
+        if self.resource_id and self.listing_id and self.resource.accommodation_type.listing_id != self.listing_id:
+            raise ValidationError({"resource": "Blocked resource must belong to the selected listing."})
+
+    def __str__(self):
+        scope = self.resource.code if self.resource_id else "Entire listing"
+        return f"{scope}: {self.start_date} to {self.end_date}"
