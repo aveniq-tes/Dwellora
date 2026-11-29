@@ -8,24 +8,31 @@
 </div>
 
 <div class="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-    <a href="{% url 'admin:content_page_changelist' %}?status__exact=published" class="rounded-default bg-white p-5 shadow-xs ring-1 ring-base-200 transition hover:ring-primary-500 dark:bg-base-900 dark:ring-base-800">
-        <p class="text-sm text-font-subtle-light dark:text-font-subtle-dark">{% trans "Published pages" %}</p>
-        <p class="mt-2 text-3xl font-semibold text-font-important-light dark:text-font-important-dark">{{ dwellora_dashboard.published_pages }}</p>
-    </a>
-    <a href="{% url 'admin:content_page_changelist' %}?status__exact=draft" class="rounded-default bg-white p-5 shadow-xs ring-1 ring-base-200 transition hover:ring-primary-500 dark:bg-base-900 dark:ring-base-800">
-        <p class="text-sm text-font-subtle-light dark:text-font-subtle-dark">{% trans "Draft pages" %}</p>
-        <p class="mt-2 text-3xl font-semibold text-font-important-light dark:text-font-important-dark">{{ dwellora_dashboard.draft_pages }}</p>
-    </a>
-    <a href="{% url 'admin:content_announcementbanner_changelist' %}" class="rounded-default bg-white p-5 shadow-xs ring-1 ring-base-200 transition hover:ring-primary-500 dark:bg-base-900 dark:ring-base-800">
-        <p class="text-sm text-font-subtle-light dark:text-font-subtle-dark">{% trans "Live announcements" %}</p>
-        <p class="mt-2 text-3xl font-semibold text-font-important-light dark:text-font-important-dark">{{ dwellora_dashboard.active_announcements }}</p>
-    </a>
-    <a href="{% url 'admin:booking_reservation_changelist' %}?status__in=requested%2Cheld" class="rounded-default bg-white p-5 shadow-xs ring-1 ring-base-200 transition hover:ring-primary-500 dark:bg-base-900 dark:ring-base-800">
-        <p class="text-sm text-font-subtle-light dark:text-font-subtle-dark">{% trans "Open reservations" %}</p>
-        <p class="mt-2 text-3xl font-semibold text-font-important-light dark:text-font-important-dark">{{ dwellora_dashboard.open_reservations }}</p>
-    </a>
+    {% if dwellora_dashboard.can_view_pages %}
+        <a href="{% url 'admin:content_page_changelist' %}?status__exact=published" class="rounded-default bg-white p-5 shadow-xs ring-1 ring-base-200 transition hover:ring-primary-500 dark:bg-base-900 dark:ring-base-800">
+            <p class="text-sm text-font-subtle-light dark:text-font-subtle-dark">{% trans "Published pages" %}</p>
+            <p class="mt-2 text-3xl font-semibold text-font-important-light dark:text-font-important-dark">{{ dwellora_dashboard.published_pages }}</p>
+        </a>
+        <a href="{% url 'admin:content_page_changelist' %}?status__exact=draft" class="rounded-default bg-white p-5 shadow-xs ring-1 ring-base-200 transition hover:ring-primary-500 dark:bg-base-900 dark:ring-base-800">
+            <p class="text-sm text-font-subtle-light dark:text-font-subtle-dark">{% trans "Draft pages" %}</p>
+            <p class="mt-2 text-3xl font-semibold text-font-important-light dark:text-font-important-dark">{{ dwellora_dashboard.draft_pages }}</p>
+        </a>
+    {% endif %}
+    {% if "active_announcements" in dwellora_dashboard %}
+        <a href="{% url 'admin:content_announcementbanner_changelist' %}" class="rounded-default bg-white p-5 shadow-xs ring-1 ring-base-200 transition hover:ring-primary-500 dark:bg-base-900 dark:ring-base-800">
+            <p class="text-sm text-font-subtle-light dark:text-font-subtle-dark">{% trans "Live announcements" %}</p>
+            <p class="mt-2 text-3xl font-semibold text-font-important-light dark:text-font-important-dark">{{ dwellora_dashboard.active_announcements }}</p>
+        </a>
+    {% endif %}
+    {% if "open_reservations" in dwellora_dashboard %}
+        <a href="{% url 'admin:booking_reservation_changelist' %}?status__in=requested%2Cheld" class="rounded-default bg-white p-5 shadow-xs ring-1 ring-base-200 transition hover:ring-primary-500 dark:bg-base-900 dark:ring-base-800">
+            <p class="text-sm text-font-subtle-light dark:text-font-subtle-dark">{% trans "Open reservations" %}</p>
+            <p class="mt-2 text-3xl font-semibold text-font-important-light dark:text-font-important-dark">{{ dwellora_dashboard.open_reservations }}</p>
+        </a>
+    {% endif %}
 </div>
 
+{% if dwellora_dashboard.can_view_pages %}
 <div class="mb-8 rounded-default bg-white p-5 shadow-xs ring-1 ring-base-200 dark:bg-base-900 dark:ring-base-800">
     <div class="mb-4 flex items-center justify-between gap-4">
         <div>
@@ -54,6 +61,7 @@
         <p class="py-6 text-sm text-font-subtle-light dark:text-font-subtle-dark">{% trans "No pages yet. Create your first page to start building the Dwellora content library." %}</p>
     {% endif %}
 </div>
+{% endif %}
 
 {% if app_list %}
     <div class="mt-8">
