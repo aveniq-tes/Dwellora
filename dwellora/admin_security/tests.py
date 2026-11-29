@@ -77,6 +77,35 @@ class AdminAccessSecurityTests(TestCase):
         device.refresh_from_db()
         self.assertGreaterEqual(device.last_verified_counter, 0)
         self.assertIn("admin_mfa_verified_at", self.client.session)
+        self.assertEqual(self.client.session["admin_mfa_device_id"], device.pk)
+
+        # The same time-step code cannot be replayed, even on the verification URL.
+        replay = self.client.post(verify_url, {"code": code})
+        self.assertEqual(replay.status_code, 200)
+        self.assertContains(replay, "Invalid code")
+
+    def test_resetting_device_invalidates_existing_verified_session(self):
+        secret = pyotp.random_base32()
+        device = AdminMFADevice.objects.create(user=self.staff, encrypted_secret=encrypt_secret(secret), is_confirmed=True)
+        self.client.force_login(self.staff)
+        session = self.client.session
+        session["admin_mfa_verified_at"] = timezone.now().timestamp()
+        session["admin_mfa_device_id"] = device.pk
+        session.save()
+        device.delete()
+        response = self.client.get(self.admin_root)
+        self.assertRedirects(response, reverse("admin-mfa-setup"))
+
+    def test_five_failed_attempts_lock_verification(self):
+        secret = pyotp.random_base32()
+        device = AdminMFADevice.objects.create(user=self.staff, encrypted_secret=encrypt_secret(secret), is_confirmed=True)
+        self.client.force_login(self.staff)
+        verify_url = reverse("admin-mfa-verify")
+        for _ in range(5):
+            response = self.client.post(verify_url, {"code": "000000"})
+        self.assertContains(response, "temporarily locked")
+        device.refresh_from_db()
+        self.assertIsNotNone(device.locked_until)
 
     def test_recovery_codes_are_hashed_and_single_use(self):
         from django.contrib.auth.hashers import make_password
