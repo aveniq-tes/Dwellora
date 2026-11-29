@@ -3,10 +3,15 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.test import TestCase
+from django.utils import timezone
 
 from accounts.models import Profile
 from property.models import Property
-from property.listing_models import Listing
+from property.listing_models import (
+    Listing,
+    ListingAvailabilityConfirmation,
+    PropertyOwnership,
+)
 from .inventory_models import (
     AccommodationType,
     BookableResource,
@@ -41,6 +46,24 @@ class InventoryModelFixture(TestCase):
             price=Decimal("450.00"),
             billing_period="night",
             costs_disclosed=True,
+        )
+        self.staff = Profile.objects.create_user(
+            username="inventory_staff",
+            password="A-strong-password-948!",
+            bio="Staff",
+            is_staff=True,
+        )
+        PropertyOwnership.objects.create(
+            property=property_record,
+            claimant=self.lister,
+            status=PropertyOwnership.Status.VERIFIED,
+            reviewed_by=self.staff,
+            reviewed_at=timezone.now(),
+        )
+        ListingAvailabilityConfirmation.objects.create(
+            listing=self.listing,
+            confirmed_by=self.lister,
+            is_available=True,
         )
         self.accommodation_type = AccommodationType.objects.create(
             listing=self.listing,
