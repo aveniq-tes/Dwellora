@@ -3,7 +3,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
-from unfold.admin import ModelAdmin, StackedInline, TabularInline
+from unfold.admin import ModelAdmin, TabularInline
 
 from .models import AnnouncementBanner, FAQ, NavigationItem, NavigationMenu, Page, PageRevision
 
@@ -156,3 +156,40 @@ class FAQAdmin(ModelAdmin):
     list_filter = ("category", "is_published")
     search_fields = ("question", "answer", "category")
     list_editable = ("position", "is_published")
+
+
+
+def can_view_pages(request):
+    return request.user.has_perm("content.view_page")
+
+
+def can_view_menus(request):
+    return request.user.has_perm("content.view_navigationmenu")
+
+
+def can_view_announcements(request):
+    return request.user.has_perm("content.view_announcementbanner")
+
+
+def can_view_faqs(request):
+    return request.user.has_perm("content.view_faq")
+
+
+def can_view_listings(request):
+    return request.user.has_perm("property.view_listing")
+
+
+def can_view_reservations(request):
+    return request.user.has_perm("booking.view_reservation")
+
+
+def can_view_ownership_claims(request):
+    return request.user.has_perm("property.view_propertyownership")
+
+
+def can_view_profiles(request):
+    return request.user.has_perm("accounts.view_profile")
+
+
+def can_view_groups(request):
+    return request.user.has_perm("auth.view_group")
