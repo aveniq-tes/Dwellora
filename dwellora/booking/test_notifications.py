@@ -188,6 +188,9 @@ class ReservationNotificationAPITests(InventoryModelFixture):
         self.assertEqual(notification.recipient_id, self.customer.pk)
         self.assertIsNone(notification.message_id)
         self.assertEqual(notification.status_event.event_type, "rejected")
+        inbox = self.inbox(self.customer)
+        self.assertEqual(inbox.data["results"][0]["title"], "Reservation request declined")
+        self.assertEqual(inbox.data["results"][0]["message_preview"], "Unavailable")
 
     def test_guest_cancellation_notifies_current_provider(self):
         reservation = self.make_reservation(status=Reservation.Status.CONFIRMED)
