@@ -92,7 +92,7 @@ class Page(models.Model):
 
 
 class PageRevision(models.Model):
-    page = models.ForeignKey(Page, on_delete=models.CASCADE, related_name="revisions")
+    page = models.ForeignKey(Page, on_delete=models.PROTECT, related_name="revisions")
     revision_number = models.PositiveIntegerField()
     title = models.CharField(max_length=180)
     summary = models.CharField(max_length=320, blank=True)
