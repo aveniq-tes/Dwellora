@@ -14,14 +14,11 @@ def hidden_admin_not_found(request):
     raise Http404
 
 
-admin_patterns = [
-    path("", include(admin.site.urls)),
-]
 urlpatterns = [
     # Keep the conventional endpoint dark; do not redirect or reveal the real path.
     path("admin/", hidden_admin_not_found, name="hidden-admin-not-found"),
     path(settings.ADMIN_URL, include("admin_security.urls")),
-    path(settings.ADMIN_URL, include(admin_patterns)),
+    path(settings.ADMIN_URL, admin.site.urls),
     path("health/", health_check, name="health-check"),
     path("api/auth/token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
     path("api/auth/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
