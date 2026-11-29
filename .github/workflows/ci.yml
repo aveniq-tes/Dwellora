@@ -5,10 +5,10 @@ on:
     branches:
       - master
       - "stabilization/**"
+      - "feat/reservation-messaging"
   pull_request:
     branches:
       - master
-      - 'feat/provider-calendar-and-date-blocks'
   workflow_dispatch:
 
 concurrency:
@@ -41,7 +41,7 @@ jobs:
       - name: Run Django system checks
         run: python manage.py check
       - name: Run account and property tests
-        run: python manage.py test accounts.tests property.tests booking.tests services.tests property.feedback_tests property.interaction_tests property.report_tests property.listing_tests property.schema_audit_tests feedback.tests --verbosity 2
+        run: python manage.py test accounts.tests property.tests booking services.tests property.feedback_tests property.interaction_tests property.report_tests property.listing_tests property.schema_audit_tests feedback.tests --verbosity 2
 
   frontend:
     name: React and TypeScript build
