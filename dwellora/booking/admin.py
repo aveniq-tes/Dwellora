@@ -1,6 +1,46 @@
 from django.contrib import admin
-from .models import HostelBooking
 
-admin.site.register(HostelBooking)
+from .models import (
+    AccommodationType,
+    BookableResource,
+    HostelBooking,
+    Reservation,
+    ReservationAllocation,
+)
 
-# Register your models here.
+
+@admin.register(HostelBooking)
+class HostelBookingAdmin(admin.ModelAdmin):
+    list_display = ("id", "hostel", "start_date", "end_date", "created_at")
+    list_filter = ("start_date", "end_date")
+    search_fields = ("hostel__unit_name",)
+
+
+class ReservationAllocationInline(admin.TabularInline):
+    model = ReservationAllocation
+    extra = 0
+    autocomplete_fields = ("resource",)
+
+
+@admin.register(AccommodationType)
+class AccommodationTypeAdmin(admin.ModelAdmin):
+    list_display = ("name", "listing", "pricing_unit", "base_price", "currency", "is_active")
+    list_filter = ("pricing_unit", "is_active", "currency")
+    search_fields = ("name", "listing__headline", "listing__property__title")
+
+
+@admin.register(BookableResource)
+class BookableResourceAdmin(admin.ModelAdmin):
+    list_display = ("code", "name", "accommodation_type", "resource_kind", "inventory_mode", "capacity", "is_active")
+    list_filter = ("resource_kind", "inventory_mode", "is_active")
+    search_fields = ("code", "name", "accommodation_type__name", "accommodation_type__listing__headline")
+    autocomplete_fields = ("accommodation_type",)
+
+
+@admin.register(Reservation)
+class ReservationAdmin(admin.ModelAdmin):
+    list_display = ("id", "customer", "listing", "start_date", "end_date", "status", "quoted_total", "currency")
+    list_filter = ("status", "pricing_unit", "currency", "start_date")
+    search_fields = ("customer__username", "listing__headline", "listing__property__title")
+    readonly_fields = ("created_at", "updated_at")
+    inlines = (ReservationAllocationInline,)
