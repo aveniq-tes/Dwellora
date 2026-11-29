@@ -1,3 +1,6 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db.models import Q
+from django.utils import timezone
 from rest_framework import serializers
 
 from property.listing_models import Listing
@@ -89,7 +92,10 @@ class AccommodationTypeWriteSerializer(serializers.ModelSerializer):
         for key, value in attrs.items():
             setattr(instance, key, value)
         instance.listing = self.context["listing"]
-        instance.full_clean()
+        try:
+            instance.full_clean()
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.message_dict if hasattr(exc, 'message_dict') else exc.messages)
         return attrs
 
 
@@ -106,7 +112,28 @@ class BookableResourceWriteSerializer(serializers.ModelSerializer):
         for key, value in attrs.items():
             setattr(instance, key, value)
         instance.accommodation_type = self.context["accommodation_type"]
-        instance.full_clean()
+        try:
+            instance.full_clean()
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.message_dict if hasattr(exc, "message_dict") else exc.messages)
+
+        if self.instance and "capacity" in attrs:
+            allocations = self.instance.allocations.filter(
+                Q(reservation__status="confirmed")
+                | Q(reservation__status="held", reservation__expires_at__gt=timezone.now())
+            ).values_list("quantity", "reservation__start_date", "reservation__end_date")
+            events = []
+            for quantity, start_date, end_date in allocations:
+                events.append((start_date, 1, quantity))
+                events.append((end_date, 0, -quantity))
+            load = maximum = 0
+            for _, _, delta in sorted(events):
+                load += delta
+                maximum = max(maximum, load)
+            if attrs["capacity"] < maximum:
+                raise serializers.ValidationError({
+                    "capacity": "Capacity cannot be reduced below existing overlapping reservations."
+                })
         return attrs
 
 
