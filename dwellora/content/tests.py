@@ -10,6 +10,8 @@ from django.contrib.auth.models import Group
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
 
 from accounts.models import Profile
+from admin_security.crypto import encrypt_secret
+from admin_security.models import AdminMFADevice
 
 from .models import AnnouncementBanner, FAQ, NavigationItem, NavigationMenu, Page, PageRevision
 
@@ -155,7 +157,16 @@ class ContentManagementTests(TestCase):
             password="safe-test-password",
             bio="Dwellora administrator",
         )
+        device = AdminMFADevice.objects.create(
+            user=editor,
+            encrypted_secret=encrypt_secret("JBSWY3DPEHPK3PXP"),
+            is_confirmed=True,
+        )
         self.client.force_login(editor)
+        session = self.client.session
+        session["admin_mfa_verified_at"] = timezone.now().timestamp()
+        session["admin_mfa_device_id"] = device.pk
+        session.save()
         response = self.client.get(reverse("admin:index"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Dwellora operations")
