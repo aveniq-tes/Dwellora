@@ -21,4 +21,5 @@ from .inventory_models import (  # noqa: E402,F401
     BookableResource,
     Reservation,
     ReservationAllocation,
+    ReservationStatusEvent,
 )
