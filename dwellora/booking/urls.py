@@ -16,11 +16,17 @@ urlpatterns = [
 
 from .inventory_views import (
     ManagedListingReservationListView,
+    ManagedAccommodationTypeListCreateView,
+    ManagedAccommodationTypeDetailView,
+    ManagedResourceListCreateView,
+    ManagedResourceDetailView,
     MyReservationDetailView,
     MyReservationListView,
     PublicListingInventoryView,
     ReservationCancelView,
     ReservationConfirmView,
+    ReservationRejectView,
+    ReservationStatusHistoryView,
     ReservationHoldCreateView,
 )
 
@@ -33,4 +39,13 @@ urlpatterns += [
     path("reservations/mine/<int:pk>/", MyReservationDetailView.as_view(), name="my_reservation_detail"),
     path("reservations/<int:pk>/confirm/", ReservationConfirmView.as_view(), name="reservation_confirm"),
     path("reservations/<int:pk>/cancel/", ReservationCancelView.as_view(), name="reservation_cancel"),
+]
+
+urlpatterns += [
+    path("listings/<int:listing_pk>/inventory/manage/", ManagedAccommodationTypeListCreateView.as_view(), name="managed_accommodation_types"),
+    path("listings/<int:listing_pk>/inventory/types/<int:type_pk>/", ManagedAccommodationTypeDetailView.as_view(), name="managed_accommodation_type_detail"),
+    path("listings/<int:listing_pk>/inventory/types/<int:type_pk>/resources/", ManagedResourceListCreateView.as_view(), name="managed_resources"),
+    path("listings/<int:listing_pk>/inventory/resources/<int:resource_pk>/", ManagedResourceDetailView.as_view(), name="managed_resource_detail"),
+    path("reservations/<int:pk>/reject/", ReservationRejectView.as_view(), name="reservation_reject"),
+    path("reservations/<int:pk>/history/", ReservationStatusHistoryView.as_view(), name="reservation_status_history"),
 ]
