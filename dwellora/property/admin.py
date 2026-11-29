@@ -1,11 +1,12 @@
 from django.contrib import admin, messages
+from unfold.admin import ModelAdmin
 from django.core.exceptions import ValidationError
 
 from .listing_models import PractitionerLicense, PropertyOwnership, ListingAuthorization, Listing, ListingAvailabilityConfirmation, ListingCharge
 
 
 @admin.register(PropertyOwnership)
-class PropertyOwnershipAdmin(admin.ModelAdmin):
+class PropertyOwnershipAdmin(ModelAdmin):
     list_display = ("property", "claimant", "ownership_type", "status", "submitted_at", "reviewed_by", "reviewed_at")
     list_filter = ("status", "ownership_type", "submitted_at")
     search_fields = ("property__title", "claimant__username", "claimant__email", "evidence_type")
