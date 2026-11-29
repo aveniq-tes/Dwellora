@@ -159,3 +159,12 @@ class HostelBookingPermissionTests(BookingFixtureMixin, TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.data), 1)
+
+# Keep the additional inventory suite discoverable by the existing CI command
+# (python manage.py test booking.tests).
+from .test_inventory import (  # noqa: E402,F401
+    AccommodationTypeTests,
+    BookableResourceTests,
+    ReservationModelTests,
+    ReservationServiceTests,
+)
