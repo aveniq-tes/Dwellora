@@ -168,3 +168,5 @@ from .test_inventory import (  # noqa: E402,F401
     ReservationModelTests,
     ReservationServiceTests,
 )
+
+from .test_inventory_api import ReservationAPITests  # noqa: E402,F401
