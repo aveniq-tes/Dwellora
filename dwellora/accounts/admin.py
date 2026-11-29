@@ -3,9 +3,25 @@ from django.contrib.auth.admin import GroupAdmin as BaseGroupAdmin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import Group
 from unfold.admin import ModelAdmin
-from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationForm
+from unfold.forms import (
+    AdminPasswordChangeForm,
+    UserChangeForm as UnfoldUserChangeForm,
+    UserCreationForm as UnfoldUserCreationForm,
+)
 
 from .models import Profile
+
+
+class ProfileChangeForm(UnfoldUserChangeForm):
+    class Meta(UnfoldUserChangeForm.Meta):
+        model = Profile
+        fields = "__all__"
+
+
+class ProfileCreationForm(UnfoldUserCreationForm):
+    class Meta(UnfoldUserCreationForm.Meta):
+        model = Profile
+        fields = ("username",)
 
 
 admin.site.unregister(Group)
@@ -13,8 +29,8 @@ admin.site.unregister(Group)
 
 @admin.register(Profile)
 class ProfileAdmin(BaseUserAdmin, ModelAdmin):
-    form = UserChangeForm
-    add_form = UserCreationForm
+    form = ProfileChangeForm
+    add_form = ProfileCreationForm
     change_password_form = AdminPasswordChangeForm
     fieldsets = BaseUserAdmin.fieldsets + (
         ("Dwellora profile", {"fields": ("bio",)}),
