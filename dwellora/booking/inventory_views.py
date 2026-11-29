@@ -6,7 +6,7 @@ from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.views import APIView
 
-from property.listing_models import Listing
+from property.listing_views import public_listing_queryset
 
 from .inventory_models import AccommodationType, BookableResource, Reservation
 from .inventory_serializers import (
@@ -35,10 +35,8 @@ class PublicListingInventoryView(generics.ListAPIView):
 
     def get_queryset(self):
         listing = get_object_or_404(
-            Listing,
+            public_listing_queryset(),
             pk=self.kwargs["listing_pk"],
-            status=Listing.Status.PUBLISHED,
-            offer_type__in=(Listing.OfferType.RENT, Listing.OfferType.SHORT_STAY),
         )
         return (
             AccommodationType.objects.filter(listing=listing, is_active=True)
