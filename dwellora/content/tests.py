@@ -42,6 +42,7 @@ class ContentManagementTests(TestCase):
             page=page,
             revision_number=1,
             title=page.title,
+            slug=page.slug,
             summary=page.summary,
             body=page.body,
         )
@@ -106,3 +107,42 @@ class ContentManagementTests(TestCase):
         self.assertEqual(dashboard["draft_pages"], 1)
         self.assertEqual(dashboard["active_announcements"], 1)
         self.assertSetEqual(set(dashboard["recent_pages"].values_list("title", flat=True)), {"Draft", "Published"})
+
+
+    def test_admin_saves_complete_immutable_page_revisions(self):
+        from django.test import RequestFactory
+
+        editor = Profile.objects.create_user(
+            username="cms-editor",
+            password="safe-test-password",
+            bio="Content editor",
+        )
+        page = Page(
+            title="About Dwellora",
+            body="First version",
+            canonical_url="https://example.test/about",
+            featured_image_url="https://example.test/about.jpg",
+            author=editor,
+        )
+        page_admin = admin.site._registry[Page]
+        request = RequestFactory().post("/admin/content/page/add/")
+        request.user = editor
+        page_admin.save_model(request, page, None, False)
+
+        first_revision = page.revisions.get(revision_number=1)
+        self.assertEqual(first_revision.slug, "about-dwellora")
+        self.assertEqual(first_revision.canonical_url, "https://example.test/about")
+        self.assertEqual(first_revision.featured_image_url, "https://example.test/about.jpg")
+
+        page.title = "About Dwellora updated"
+        page.slug = "about-dwellora-updated"
+        page.body = "Second version"
+        page.canonical_url = "https://example.test/about-updated"
+        page_admin.save_model(request, page, None, True)
+
+        self.assertEqual(page.revisions.count(), 2)
+        latest = page.revisions.get(revision_number=2)
+        self.assertEqual(latest.title, "About Dwellora updated")
+        self.assertEqual(latest.slug, "about-dwellora-updated")
+        self.assertEqual(latest.body, "Second version")
+        self.assertEqual(latest.canonical_url, "https://example.test/about-updated")
