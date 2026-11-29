@@ -188,10 +188,18 @@ class ReservationConversationReadReceiptTests(InventoryModelFixture):
         self.reservation = self.make_reservation()
         self.reservation.save()
 
-    def mark_read(self, user):
+    def mark_read(self, user, message_id=None):
+        if message_id is None:
+            message_id = (
+                ReservationMessage.objects.filter(reservation=self.reservation)
+                .order_by("-pk")
+                .values_list("pk", flat=True)
+                .first()
+            )
+        payload = {"last_read_message_id": message_id} if message_id else {}
         request = self.factory.post(
             f"/api/booking/reservations/{self.reservation.pk}/messages/read/",
-            {},
+            payload,
             format="json",
         )
         force_authenticate(request, user=user)
@@ -295,3 +303,45 @@ class ReservationConversationReadReceiptTests(InventoryModelFixture):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIsNone(response.data["read_through_message_id"])
         self.assertEqual(response.data["unread_count"], 0)
+
+    def test_messages_arriving_after_the_visible_page_remain_unread(self):
+        visible_message = ReservationMessage.objects.create(
+            reservation=self.reservation,
+            sender=self.lister,
+            body="Visible reply",
+        )
+        page = self.message_page(self.customer)
+        self.assertEqual(page.data["unread_count"], 1)
+
+        arrived_after_fetch = ReservationMessage.objects.create(
+            reservation=self.reservation,
+            sender=self.lister,
+            body="Arrived while the page was loading",
+        )
+        response = self.mark_read(
+            self.customer,
+            message_id=page.data["results"][-1]["id"],
+        )
+
+        self.assertEqual(response.data["read_through_message_id"], visible_message.pk)
+        self.assertEqual(response.data["unread_count"], 1)
+        self.assertGreater(arrived_after_fetch.pk, response.data["read_through_message_id"])
+
+    def test_read_cursor_rejects_message_from_another_reservation(self):
+        other_reservation = self.make_reservation()
+        foreign_message = ReservationMessage.objects.create(
+            reservation=other_reservation,
+            sender=self.lister,
+            body="Not part of this conversation",
+        )
+        response = self.mark_read(
+            self.customer,
+            message_id=foreign_message.pk,
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(
+            ReservationConversationState.objects.filter(
+                reservation=self.reservation,
+                user=self.customer,
+            ).exists()
+        )
