@@ -112,11 +112,28 @@ class ReservationConversationReadView(ReservationParticipantView):
     @transaction.atomic
     def post(self, request, pk):
         reservation = self.get_reservation(pk, request.user)
-        latest_message = (
-            ReservationMessage.objects.filter(reservation=reservation)
-            .order_by("-pk")
-            .first()
-        )
+        raw_message_id = request.data.get("last_read_message_id")
+        read_message = None
+        if raw_message_id is not None:
+            try:
+                message_id = int(raw_message_id)
+            except (TypeError, ValueError):
+                raise ValidationError({
+                    "last_read_message_id": "Enter a valid message ID."
+                })
+            if message_id < 1:
+                raise ValidationError({
+                    "last_read_message_id": "Enter a valid message ID."
+                })
+            read_message = ReservationMessage.objects.filter(
+                reservation=reservation,
+                pk=message_id,
+            ).first()
+            if read_message is None:
+                raise ValidationError({
+                    "last_read_message_id": "The message does not belong to this conversation."
+                })
+
         state, _ = ReservationConversationState.objects.get_or_create(
             reservation=reservation,
             user=request.user,
@@ -124,13 +141,13 @@ class ReservationConversationReadView(ReservationParticipantView):
         state = ReservationConversationState.objects.select_for_update().get(pk=state.pk)
 
         if (
-            latest_message
+            read_message
             and (
                 state.last_read_message_id is None
-                or latest_message.pk > state.last_read_message_id
+                or read_message.pk > state.last_read_message_id
             )
         ):
-            state.last_read_message = latest_message
+            state.last_read_message = read_message
             state.last_read_at = timezone.now()
             state.save(update_fields=["last_read_message", "last_read_at", "updated_at"])
 
