@@ -161,7 +161,7 @@ UNFOLD = {
                 "separator": True,
                 "collapsible": False,
                 "items": [
-                    {"title": "Dashboard", "icon": "dashboard", "link": "/admin/"},
+                    {"title": "Dashboard", "icon": "dashboard", "link": f"/{ADMIN_URL}"},
                 ],
             },
             {
@@ -169,10 +169,10 @@ UNFOLD = {
                 "separator": True,
                 "collapsible": True,
                 "items": [
-                    {"title": "Pages", "icon": "article", "link": "/admin/content/page/", "permission": "content.admin.can_view_pages"},
-                    {"title": "Navigation menus", "icon": "menu", "link": "/admin/content/navigationmenu/", "permission": "content.admin.can_view_menus"},
-                    {"title": "Announcements", "icon": "campaign", "link": "/admin/content/announcementbanner/", "permission": "content.admin.can_view_announcements"},
-                    {"title": "FAQs", "icon": "quiz", "link": "/admin/content/faq/", "permission": "content.admin.can_view_faqs"},
+                    {"title": "Pages", "icon": "article", "link": f"/{ADMIN_URL}content/page/", "permission": "content.admin.can_view_pages"},
+                    {"title": "Navigation menus", "icon": "menu", "link": f"/{ADMIN_URL}content/navigationmenu/", "permission": "content.admin.can_view_menus"},
+                    {"title": "Announcements", "icon": "campaign", "link": f"/{ADMIN_URL}content/announcementbanner/", "permission": "content.admin.can_view_announcements"},
+                    {"title": "FAQs", "icon": "quiz", "link": f"/{ADMIN_URL}content/faq/", "permission": "content.admin.can_view_faqs"},
                 ],
             },
             {
@@ -180,9 +180,9 @@ UNFOLD = {
                 "separator": True,
                 "collapsible": True,
                 "items": [
-                    {"title": "Listings", "icon": "real_estate_agent", "link": "/admin/property/listing/", "permission": "content.admin.can_view_listings"},
-                    {"title": "Reservations", "icon": "calendar_month", "link": "/admin/booking/reservation/", "permission": "content.admin.can_view_reservations"},
-                    {"title": "Ownership claims", "icon": "verified_user", "link": "/admin/property/propertyownership/", "permission": "content.admin.can_view_ownership_claims"},
+                    {"title": "Listings", "icon": "real_estate_agent", "link": f"/{ADMIN_URL}property/listing/", "permission": "content.admin.can_view_listings"},
+                    {"title": "Reservations", "icon": "calendar_month", "link": f"/{ADMIN_URL}booking/reservation/", "permission": "content.admin.can_view_reservations"},
+                    {"title": "Ownership claims", "icon": "verified_user", "link": f"/{ADMIN_URL}property/propertyownership/", "permission": "content.admin.can_view_ownership_claims"},
                 ],
             },
             {
@@ -190,8 +190,8 @@ UNFOLD = {
                 "separator": True,
                 "collapsible": True,
                 "items": [
-                    {"title": "Profiles", "icon": "group", "link": "/admin/accounts/profile/", "permission": "content.admin.can_view_profiles"},
-                    {"title": "Groups", "icon": "groups", "link": "/admin/auth/group/", "permission": "content.admin.can_view_groups"},
+                    {"title": "Profiles", "icon": "group", "link": f"/{ADMIN_URL}accounts/profile/", "permission": "content.admin.can_view_profiles"},
+                    {"title": "Groups", "icon": "groups", "link": f"/{ADMIN_URL}auth/group/", "permission": "content.admin.can_view_groups"},
                 ],
             },
         ],
