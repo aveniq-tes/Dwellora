@@ -137,7 +137,27 @@ class BookableResourceWriteSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class ReservationBlockSerializer(serializers.ModelSerializer):\n    resource_code = serializers.CharField(source='resource.code', read_only=True, allow_null=True)\n\n    class Meta:\n        model = ReservationBlock\n        fields = ('id', 'listing', 'resource', 'resource_code', 'start_date', 'end_date', 'reason', 'created_by', 'created_at')\n        read_only_fields = ('id', 'listing', 'created_by', 'created_at', 'resource_code')\n\n    def validate(self, attrs):\n        start = attrs.get('start_date', self.instance.start_date if self.instance else None)\n        end = attrs.get('end_date', self.instance.end_date if self.instance else None)\n        if start and end and end <= start:\n            raise serializers.ValidationError({'end_date': 'Block end date must be after start date.'})\n        resource = attrs.get('resource', self.instance.resource if self.instance else None)\n        listing = self.context['listing']\n        if resource and resource.accommodation_type.listing_id != listing.pk:\n            raise serializers.ValidationError({'resource': 'Choose inventory belonging to this listing.'})\n        return attrs\n\n\nclass ReservationStatusEventSerializer(serializers.ModelSerializer):
+class ReservationBlockSerializer(serializers.ModelSerializer):
+    resource_code = serializers.CharField(source="resource.code", read_only=True, allow_null=True)
+
+    class Meta:
+        model = ReservationBlock
+        fields = ("id", "listing", "resource", "resource_code", "start_date", "end_date", "reason", "created_by", "created_at")
+        read_only_fields = ("id", "listing", "created_by", "created_at", "resource_code")
+
+    def validate(self, attrs):
+        start = attrs.get("start_date", self.instance.start_date if self.instance else None)
+        end = attrs.get("end_date", self.instance.end_date if self.instance else None)
+        if start and end and end <= start:
+            raise serializers.ValidationError({"end_date": "Block end date must be after start date."})
+        resource = attrs.get("resource", self.instance.resource if self.instance else None)
+        listing = self.context["listing"]
+        if resource and resource.accommodation_type.listing_id != listing.pk:
+            raise serializers.ValidationError({"resource": "Choose inventory belonging to this listing."})
+        return attrs
+
+
+class ReservationStatusEventSerializer(serializers.ModelSerializer):
     actor_id = serializers.IntegerField(read_only=True)
     actor_username = serializers.CharField(source="actor.username", read_only=True, allow_null=True)
 
