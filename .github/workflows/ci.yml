@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - master
+      - 'feat/provider-calendar-and-date-blocks'
   workflow_dispatch:
 
 concurrency:
