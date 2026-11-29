@@ -43,8 +43,14 @@ class ReservationAdmin(admin.ModelAdmin):
     list_display = ("id", "customer", "listing", "start_date", "end_date", "status", "quoted_total", "currency")
     list_filter = ("status", "pricing_unit", "currency", "start_date")
     search_fields = ("customer__username", "listing__headline", "listing__property__title")
-    readonly_fields = ("created_at", "updated_at")
+    readonly_fields = tuple(field.name for field in Reservation._meta.fields)
     inlines = (ReservationAllocationInline,)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(ReservationStatusEvent)
