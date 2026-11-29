@@ -7,6 +7,7 @@ from .inventory_models import (
     BookableResource,
     Reservation,
     ReservationAllocation,
+    ReservationStatusEvent,
 )
 
 
@@ -74,4 +75,46 @@ class ReservationSerializer(serializers.ModelSerializer):
             "quoted_total", "currency", "pricing_unit", "customer_note",
             "allocations", "created_at", "updated_at",
         )
+        read_only_fields = fields
+
+
+class AccommodationTypeWriteSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AccommodationType
+        fields = ("id", "name", "description", "pricing_unit", "base_price", "currency", "is_active")
+        read_only_fields = ("id",)
+
+    def validate(self, attrs):
+        instance = self.instance or AccommodationType(listing=self.context["listing"])
+        for key, value in attrs.items():
+            setattr(instance, key, value)
+        instance.listing = self.context["listing"]
+        instance.full_clean()
+        return attrs
+
+
+class BookableResourceWriteSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BookableResource
+        fields = ("id", "code", "name", "resource_kind", "inventory_mode", "capacity", "is_active")
+        read_only_fields = ("id",)
+
+    def validate(self, attrs):
+        instance = self.instance or BookableResource(
+            accommodation_type=self.context["accommodation_type"]
+        )
+        for key, value in attrs.items():
+            setattr(instance, key, value)
+        instance.accommodation_type = self.context["accommodation_type"]
+        instance.full_clean()
+        return attrs
+
+
+class ReservationStatusEventSerializer(serializers.ModelSerializer):
+    actor_id = serializers.IntegerField(read_only=True)
+    actor_username = serializers.CharField(source="actor.username", read_only=True, allow_null=True)
+
+    class Meta:
+        model = ReservationStatusEvent
+        fields = ("id", "event_type", "from_status", "to_status", "actor_id", "actor_username", "note", "created_at")
         read_only_fields = fields
