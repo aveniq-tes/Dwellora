@@ -3,15 +3,21 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.test import TestCase
+from django.utils import timezone
 
 from accounts.models import Profile
 from property.models import Property
-from property.listing_models import Listing
+from property.listing_models import (
+    Listing,
+    ListingAvailabilityConfirmation,
+    PropertyOwnership,
+)
 from .inventory_models import (
     AccommodationType,
     BookableResource,
     Reservation,
     ReservationAllocation,
+    ReservationStatusEvent,
 )
 
 
@@ -41,6 +47,24 @@ class InventoryModelFixture(TestCase):
             price=Decimal("450.00"),
             billing_period="night",
             costs_disclosed=True,
+        )
+        self.staff = Profile.objects.create_user(
+            username="inventory_staff",
+            password="A-strong-password-948!",
+            bio="Staff",
+            is_staff=True,
+        )
+        PropertyOwnership.objects.create(
+            property=property_record,
+            claimant=self.lister,
+            status=PropertyOwnership.Status.VERIFIED,
+            reviewed_by=self.staff,
+            reviewed_at=timezone.now(),
+        )
+        ListingAvailabilityConfirmation.objects.create(
+            listing=self.listing,
+            confirmed_by=self.lister,
+            is_available=True,
         )
         self.accommodation_type = AccommodationType.objects.create(
             listing=self.listing,
@@ -336,3 +360,138 @@ class ReservationServiceTests(InventoryModelFixture):
         confirmed = confirm_reservation(reservation_id=hold.pk)
         self.assertEqual(confirmed.status, Reservation.Status.CONFIRMED)
         self.assertIsNone(confirmed.expires_at)
+
+    def test_hold_is_rejected_when_listing_ownership_authority_is_revoked(self):
+        from .services import create_temporary_hold
+
+        PropertyOwnership.objects.filter(
+            property=self.listing.property,
+            claimant=self.lister,
+        ).update(status=PropertyOwnership.Status.REVOKED)
+
+        with self.assertRaises(ValidationError):
+            create_temporary_hold(
+                customer=self.customer,
+                resource_id=self.resource.pk,
+                start_date=date(2027, 2, 10),
+                end_date=date(2027, 2, 12),
+            )
+
+    def test_hold_is_rejected_when_listing_availability_confirmation_is_stale(self):
+        from django.utils import timezone
+        from .services import create_temporary_hold
+
+        Listing.objects.filter(pk=self.listing.pk).update(
+            availability_confirmed_at=timezone.now() - timedelta(days=31)
+        )
+
+        with self.assertRaises(ValidationError):
+            create_temporary_hold(
+                customer=self.customer,
+                resource_id=self.resource.pk,
+                start_date=date(2027, 2, 10),
+                end_date=date(2027, 2, 12),
+            )
+
+
+class ReservationStatusHistoryTests(InventoryModelFixture):
+    def setUp(self):
+        super().setUp()
+        Listing.objects.filter(pk=self.listing.pk).update(status=Listing.Status.PUBLISHED)
+
+    def test_temporary_hold_records_creation_event(self):
+        from .services import create_temporary_hold
+
+        hold = create_temporary_hold(
+            customer=self.customer,
+            resource_id=self.resource.pk,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        event = hold.status_events.get()
+        self.assertEqual(event.event_type, ReservationStatusEvent.EventType.CREATED)
+        self.assertEqual(event.to_status, Reservation.Status.HELD)
+        self.assertEqual(event.actor_id, self.customer.pk)
+
+    def test_automatic_hold_expiry_is_recorded_in_history(self):
+        from django.utils import timezone
+        from .services import create_temporary_hold, expire_reservation_holds
+
+        hold = create_temporary_hold(
+            customer=self.customer,
+            resource_id=self.resource.pk,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        Reservation.objects.filter(pk=hold.pk).update(
+            expires_at=timezone.now() - timedelta(minutes=1)
+        )
+        self.assertEqual(expire_reservation_holds(), 1)
+        self.assertEqual(
+            list(hold.status_events.values_list("to_status", flat=True)),
+            [Reservation.Status.HELD, Reservation.Status.EXPIRED],
+        )
+
+    def test_status_history_cannot_be_edited_or_deleted(self):
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from .services import create_temporary_hold
+
+        hold = create_temporary_hold(
+            customer=self.customer,
+            resource_id=self.resource.pk,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        event = hold.status_events.get()
+        event.note = "Changed after the fact"
+        with self.assertRaises(DjangoValidationError):
+            event.save()
+        with self.assertRaises(DjangoValidationError):
+            event.delete()
+
+
+class ReservationHoldExpiryCommandTests(InventoryModelFixture):
+    def setUp(self):
+        super().setUp()
+        Listing.objects.filter(pk=self.listing.pk).update(status=Listing.Status.PUBLISHED)
+
+    def test_dry_run_reports_elapsed_holds_without_mutating(self):
+        from io import StringIO
+        from django.core.management import call_command
+        from .services import create_temporary_hold
+
+        hold = create_temporary_hold(
+            customer=self.customer,
+            resource_id=self.resource.pk,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        Reservation.objects.filter(pk=hold.pk).update(
+            expires_at=timezone.now() - timedelta(minutes=1)
+        )
+        output = StringIO()
+        call_command("expire_reservation_holds", dry_run=True, stdout=output)
+        hold.refresh_from_db()
+        self.assertEqual(hold.status, Reservation.Status.HELD)
+        self.assertIn("1 elapsed hold", output.getvalue())
+
+    def test_command_expires_holds_and_records_history(self):
+        from io import StringIO
+        from django.core.management import call_command
+        from .services import create_temporary_hold
+
+        hold = create_temporary_hold(
+            customer=self.customer,
+            resource_id=self.resource.pk,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        Reservation.objects.filter(pk=hold.pk).update(
+            expires_at=timezone.now() - timedelta(minutes=1)
+        )
+        output = StringIO()
+        call_command("expire_reservation_holds", stdout=output)
+        hold.refresh_from_db()
+        self.assertEqual(hold.status, Reservation.Status.EXPIRED)
+        self.assertEqual(hold.status_events.count(), 2)
+        self.assertIn("Expired 1", output.getvalue())

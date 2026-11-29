@@ -17,10 +17,27 @@ from .inventory_models import (
     BookableResource,
     Reservation,
     ReservationAllocation,
+    ReservationStatusEvent,
 )
 
 
 BLOCKING_STATUSES = (Reservation.Status.HELD, Reservation.Status.CONFIRMED)
+
+
+def can_manage_listing(actor, listing):
+    """Return whether an account has current authority to manage this listing."""
+    if not getattr(actor, "is_authenticated", False):
+        return False
+    if getattr(actor, "is_staff", False):
+        return True
+    if listing.lister_id == actor.pk:
+        return listing.has_current_authority()
+    authorization = listing.authorization
+    return bool(
+        authorization
+        and authorization.lister_id == actor.pk
+        and authorization.is_current()
+    )
 
 
 def calculate_reservation_quote(accommodation_type, start_date, end_date, quantity=1):
@@ -97,6 +114,12 @@ def create_temporary_hold(
         raise ValidationError("Only published listings can be reserved.")
     if listing.offer_type == "sale":
         raise ValidationError("A property listed for sale cannot be reserved.")
+    if not listing.has_current_authority():
+        raise ValidationError("The listing's ownership or management authority is no longer current.")
+    if not listing.costs_disclosed or listing.availability_freshness() != "fresh":
+        raise ValidationError("The listing's availability confirmation or cost disclosure is no longer current.")
+    if listing.expires_at and listing.expires_at <= timezone.now():
+        raise ValidationError("This listing has expired.")
     if resource.inventory_mode == BookableResource.InventoryMode.EXCLUSIVE and quantity != 1:
         raise ValidationError("An exclusive resource can only be held once.")
     if quantity < 1 or quantity > resource.capacity:
@@ -127,11 +150,19 @@ def create_temporary_hold(
         resource=resource,
         quantity=quantity,
     )
+    ReservationStatusEvent.objects.create(
+        reservation=reservation,
+        event_type=ReservationStatusEvent.EventType.CREATED,
+        from_status="",
+        to_status=Reservation.Status.HELD,
+        actor=customer,
+        note="Temporary inventory hold created.",
+    )
     return reservation
 
 
 @transaction.atomic
-def confirm_reservation(*, reservation_id):
+def confirm_reservation(*, reservation_id, actor=None):
     """Confirm an unexpired hold after rechecking inventory under a row lock."""
     reservation = (
         Reservation.objects.select_for_update()
@@ -147,6 +178,13 @@ def confirm_reservation(*, reservation_id):
         raise ValidationError("This temporary hold has expired.")
     if reservation.listing.status != "published":
         raise ValidationError("The listing is no longer published.")
+    if (
+        not reservation.listing.has_current_authority()
+        or not reservation.listing.costs_disclosed
+        or reservation.listing.availability_freshness() != "fresh"
+        or (reservation.listing.expires_at and reservation.listing.expires_at <= now)
+    ):
+        raise ValidationError("The listing is no longer eligible for reservation confirmation.")
 
     allocations = list(
         reservation.allocations.select_related("resource").order_by("resource_id")
@@ -166,6 +204,13 @@ def confirm_reservation(*, reservation_id):
     reservation.status = Reservation.Status.CONFIRMED
     reservation.expires_at = None
     reservation.save(update_fields=["status", "expires_at", "updated_at"])
+    ReservationStatusEvent.objects.create(
+        reservation=reservation,
+        event_type=ReservationStatusEvent.EventType.CONFIRMED,
+        from_status=Reservation.Status.HELD,
+        to_status=Reservation.Status.CONFIRMED,
+        actor=actor or reservation.customer,
+    )
     return reservation
 
 
@@ -176,22 +221,78 @@ def cancel_reservation(*, reservation_id, actor):
         "listing", "customer"
     ).get(pk=reservation_id)
     is_customer = actor.pk == reservation.customer_id
-    is_lister = actor.pk == reservation.listing.lister_id
-    is_staff = bool(getattr(actor, "is_staff", False))
-    if not (is_customer or is_lister or is_staff):
+    is_listing_manager = can_manage_listing(actor, reservation.listing)
+    if not (is_customer or is_listing_manager):
         raise ValidationError("You are not allowed to cancel this reservation.")
     if reservation.status not in BLOCKING_STATUSES:
         raise ValidationError("Only held or confirmed reservations can be cancelled.")
+    previous_status = reservation.status
     reservation.status = Reservation.Status.CANCELLED
     reservation.expires_at = None
     reservation.save(update_fields=["status", "expires_at", "updated_at"])
+    ReservationStatusEvent.objects.create(
+        reservation=reservation,
+        event_type=ReservationStatusEvent.EventType.CANCELLED,
+        from_status=previous_status,
+        to_status=Reservation.Status.CANCELLED,
+        actor=actor,
+    )
+    return reservation
+
+
+@transaction.atomic
+def reject_reservation(*, reservation_id, actor, note=""):
+    """Allow the current listing manager to reject an unconfirmed hold."""
+    reservation = Reservation.objects.select_for_update().select_related(
+        "listing", "customer"
+    ).get(pk=reservation_id)
+    if not can_manage_listing(actor, reservation.listing):
+        raise ValidationError("You are not authorised to manage this listing.")
+    if reservation.status != Reservation.Status.HELD:
+        raise ValidationError("Only an active temporary hold can be rejected.")
+    reservation.status = Reservation.Status.REJECTED
+    reservation.expires_at = None
+    reservation.save(update_fields=["status", "expires_at", "updated_at"])
+    ReservationStatusEvent.objects.create(
+        reservation=reservation,
+        event_type=ReservationStatusEvent.EventType.REJECTED,
+        from_status=Reservation.Status.HELD,
+        to_status=Reservation.Status.REJECTED,
+        actor=actor,
+        note=note,
+    )
     return reservation
 
 
 def expire_reservation_holds(now=None):
-    """Mark elapsed holds expired; availability checks do not depend on this cleanup."""
+    """Mark elapsed holds expired and record each transition atomically."""
     now = now or timezone.now()
-    return Reservation.objects.filter(
-        status=Reservation.Status.HELD,
-        expires_at__lte=now,
-    ).update(status=Reservation.Status.EXPIRED, expires_at=None)
+    expired = 0
+    ids = list(
+        Reservation.objects.filter(
+            status=Reservation.Status.HELD,
+            expires_at__lte=now,
+        ).values_list("pk", flat=True)
+    )
+    for reservation_id in ids:
+        with transaction.atomic():
+            reservation = Reservation.objects.select_for_update().filter(
+                pk=reservation_id,
+                status=Reservation.Status.HELD,
+                expires_at__lte=now,
+            ).first()
+            if reservation is None:
+                continue
+            reservation.status = Reservation.Status.EXPIRED
+            reservation.expires_at = None
+            reservation.save(update_fields=["status", "expires_at", "updated_at"])
+            ReservationStatusEvent.objects.create(
+                reservation=reservation,
+                event_type=ReservationStatusEvent.EventType.EXPIRED,
+                from_status=Reservation.Status.HELD,
+                to_status=Reservation.Status.EXPIRED,
+                actor=None,
+                note="Temporary hold expired automatically.",
+            )
+            expired += 1
+    return expired

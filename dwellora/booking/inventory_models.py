@@ -262,3 +262,51 @@ class ReservationAllocation(models.Model):
 
     def __str__(self):
         return f"{self.resource} × {self.quantity}"
+
+
+class ReservationStatusEvent(models.Model):
+    """Append-only record of who changed a reservation and why."""
+
+    class EventType(models.TextChoices):
+        CREATED = "created", "Hold created"
+        CONFIRMED = "confirmed", "Reservation confirmed"
+        CANCELLED = "cancelled", "Reservation cancelled"
+        REJECTED = "rejected", "Reservation rejected"
+        EXPIRED = "expired", "Hold expired"
+        COMPLETED = "completed", "Stay completed"
+
+    reservation = models.ForeignKey(
+        Reservation,
+        on_delete=models.PROTECT,
+        related_name="status_events",
+    )
+    event_type = models.CharField(max_length=20, choices=EventType.choices)
+    from_status = models.CharField(max_length=20, choices=Reservation.Status.choices, blank=True)
+    to_status = models.CharField(max_length=20, choices=Reservation.Status.choices)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reservation_status_events",
+    )
+    note = models.CharField(max_length=1000, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "booking_reservation_status_event"
+        ordering = ["created_at", "pk"]
+        indexes = [
+            models.Index(fields=["reservation", "created_at"], name="reservation_event_time_idx"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk and type(self).objects.filter(pk=self.pk).exists():
+            raise ValidationError("Reservation status history is append-only.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Reservation status history cannot be deleted.")
+
+    def __str__(self):
+        return f"Reservation #{self.reservation_id}: {self.from_status or 'new'} → {self.to_status}"

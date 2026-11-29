@@ -167,4 +167,10 @@ from .test_inventory import (  # noqa: E402,F401
     BookableResourceTests,
     ReservationModelTests,
     ReservationServiceTests,
+    ReservationStatusHistoryTests,
+)
+
+from .test_inventory_api import (  # noqa: E402,F401
+    InventoryManagementAPITests,
+    ReservationAPITests,
 )
