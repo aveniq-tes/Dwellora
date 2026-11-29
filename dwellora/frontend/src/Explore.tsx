@@ -30,14 +30,20 @@ export default function Explore({onSignIn,isAuthenticated=false}:{onSignIn:()=>v
  const [checking,setChecking]=useState<number|null>(null);
  const [availabilityError,setAvailabilityError]=useState<Record<number,string>>({});
  const [expanded,setExpanded]=useState<number|null>(null);
- const [hold,setHold]=useState<{id:number;status:string;expires_at?:string;quoted_total?:string;currency?:string;start_date?:string;end_date?:string;listing_title?:string;resource_name?:string;quantity?:number}|null>(null);\n const [holdSeconds,setHoldSeconds]=useState(0);\n const [reservationDetail,setReservationDetail]=useState<any|null>(null);\n const [detailLoading,setDetailLoading]=useState(false);\n const [detailError,setDetailError]=useState('');
+ const [hold,setHold]=useState<{id:number;status:string;expires_at?:string;quoted_total?:string;currency?:string;start_date?:string;end_date?:string;listing_title?:string;resource_name?:string;quantity?:number}|null>(null);
+ const [holdSeconds,setHoldSeconds]=useState(0);
+ const [reservationDetail,setReservationDetail]=useState<any|null>(null);
+ const [detailLoading,setDetailLoading]=useState(false);
+ const [detailError,setDetailError]=useState('');
  const [holdBusy,setHoldBusy]=useState<number|null>(null);
  const [holdMessage,setHoldMessage]=useState('');
  const [myBookings,setMyBookings]=useState<Array<{id:number;listing_headline:string;start_date:string;end_date:string;status:string;quoted_total:string;currency:string;expires_at?:string}>>([]);
  const [bookingsOpen,setBookingsOpen]=useState(false);
  const [bookingBusy,setBookingBusy]=useState<number|null>(null);
  useEffect(()=>{api.get<{results?:Listing[]}|Listing[]>('/property/listings/public/').then(data=>setListings(Array.isArray(data)?data:(data.results||[]))).catch(e=>setError(msg(e))).finally(()=>setLoading(false));},[]);
- useEffect(()=>{if(isAuthenticated)api.get<typeof myBookings>('/booking/reservations/mine/').then(setMyBookings).catch(()=>{});},[isAuthenticated]);\n useEffect(()=>{if(!hold?.expires_at||hold.status!=='held'){setHoldSeconds(0);return;}const update=()=>setHoldSeconds(Math.max(0,Math.floor((new Date(hold.expires_at!).getTime()-Date.now())/1000)));update();const timer=window.setInterval(update,1000);return()=>window.clearInterval(timer);},[hold?.expires_at,hold?.status]);\n async function openReservationDetail(id:number){setDetailLoading(true);setDetailError('');setReservationDetail(null);try{const detail=await api.get<any>(`/booking/reservations/mine/${id}/`);const history=await api.get<any[]>(`/booking/reservations/${id}/history/`).catch(()=>[]);setReservationDetail({...detail,history});}catch(e){setDetailError(msg(e));}finally{setDetailLoading(false);}}
+ useEffect(()=>{if(isAuthenticated)api.get<typeof myBookings>('/booking/reservations/mine/').then(setMyBookings).catch(()=>{});},[isAuthenticated]);
+ useEffect(()=>{if(!hold?.expires_at||hold.status!=='held'){setHoldSeconds(0);return;}const update=()=>setHoldSeconds(Math.max(0,Math.floor((new Date(hold.expires_at!).getTime()-Date.now())/1000)));update();const timer=window.setInterval(update,1000);return()=>window.clearInterval(timer);},[hold?.expires_at,hold?.status]);
+ async function openReservationDetail(id:number){setDetailLoading(true);setDetailError('');setReservationDetail(null);try{const detail=await api.get<any>(`/booking/reservations/mine/${id}/`);const history=await api.get<any[]>(`/booking/reservations/${id}/history/`).catch(()=>[]);setReservationDetail({...detail,history});}catch(e){setDetailError(msg(e));}finally{setDetailLoading(false);}}
  const visible=useMemo(()=>listings.filter(l=>(offer==='all'||l.offer_type===offer)&&((l.headline+' '+l.property_title+' '+l.description).toLowerCase().includes(search.toLowerCase()))),[listings,offer,search]);
  async function check(l:Listing){setHold(null);setHoldMessage('');
    if(!start||!end||end<=start){setAvailabilityError(a=>({...a,[l.id]:'Choose a valid check-out date after check-in.'}));return;}
