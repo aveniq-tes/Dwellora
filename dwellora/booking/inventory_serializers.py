@@ -29,7 +29,7 @@ class AccommodationTypeSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_resources(self, obj):
-        resources = obj.resources.filter(is_active=True).order_by("code")
+        resources = obj.resources.all()
         return BookableResourceSummarySerializer(resources, many=True).data
 
 
