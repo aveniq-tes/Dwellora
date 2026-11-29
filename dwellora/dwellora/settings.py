@@ -5,7 +5,9 @@ Local development defaults to SQLite; production database credentials must
 be supplied through environment variables.
 """
 from pathlib import Path
+import re
 from decouple import Csv, config
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -28,6 +30,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "django_filters",
     "content",
+    "admin_security",
     "accounts",
     "apartments",
     "booking",
@@ -49,6 +52,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "admin_security.middleware.AdminMFARequiredMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -106,6 +110,17 @@ MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+_admin_url_value = config("DJANGO_ADMIN_URL", default="")
+if not _admin_url_value and DEBUG:
+    _admin_url_value = "operations-console"
+ADMIN_URL = _admin_url_value.strip("/")
+if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", ADMIN_URL) or ADMIN_URL.lower() == "admin":
+    raise ImproperlyConfigured("DJANGO_ADMIN_URL must be one path segment using letters, numbers, hyphens or underscores.")
+if not DEBUG and (len(ADMIN_URL) < 32 or ADMIN_URL.lower().startswith("replace")):
+    raise ImproperlyConfigured("Production requires DJANGO_ADMIN_URL to be a secret path segment of at least 32 characters.")
+ADMIN_URL += "/"
+LOGIN_URL = f"/{ADMIN_URL}login/"
+
 CORS_ALLOWED_ORIGINS = config("CORS_ALLOWED_ORIGINS", default="", cast=Csv())
 CSRF_TRUSTED_ORIGINS = config("CSRF_TRUSTED_ORIGINS", default="", cast=Csv())
 CORS_ALLOW_CREDENTIALS = True
@@ -152,7 +167,7 @@ UNFOLD = {
                 "separator": True,
                 "collapsible": False,
                 "items": [
-                    {"title": "Dashboard", "icon": "dashboard", "link": "/admin/"},
+                    {"title": "Dashboard", "icon": "dashboard", "link": f"/{ADMIN_URL}"},
                 ],
             },
             {
@@ -160,10 +175,10 @@ UNFOLD = {
                 "separator": True,
                 "collapsible": True,
                 "items": [
-                    {"title": "Pages", "icon": "article", "link": "/admin/content/page/", "permission": "content.admin.can_view_pages"},
-                    {"title": "Navigation menus", "icon": "menu", "link": "/admin/content/navigationmenu/", "permission": "content.admin.can_view_menus"},
-                    {"title": "Announcements", "icon": "campaign", "link": "/admin/content/announcementbanner/", "permission": "content.admin.can_view_announcements"},
-                    {"title": "FAQs", "icon": "quiz", "link": "/admin/content/faq/", "permission": "content.admin.can_view_faqs"},
+                    {"title": "Pages", "icon": "article", "link": f"/{ADMIN_URL}content/page/", "permission": "content.admin.can_view_pages"},
+                    {"title": "Navigation menus", "icon": "menu", "link": f"/{ADMIN_URL}content/navigationmenu/", "permission": "content.admin.can_view_menus"},
+                    {"title": "Announcements", "icon": "campaign", "link": f"/{ADMIN_URL}content/announcementbanner/", "permission": "content.admin.can_view_announcements"},
+                    {"title": "FAQs", "icon": "quiz", "link": f"/{ADMIN_URL}content/faq/", "permission": "content.admin.can_view_faqs"},
                 ],
             },
             {
@@ -171,9 +186,9 @@ UNFOLD = {
                 "separator": True,
                 "collapsible": True,
                 "items": [
-                    {"title": "Listings", "icon": "real_estate_agent", "link": "/admin/property/listing/", "permission": "content.admin.can_view_listings"},
-                    {"title": "Reservations", "icon": "calendar_month", "link": "/admin/booking/reservation/", "permission": "content.admin.can_view_reservations"},
-                    {"title": "Ownership claims", "icon": "verified_user", "link": "/admin/property/propertyownership/", "permission": "content.admin.can_view_ownership_claims"},
+                    {"title": "Listings", "icon": "real_estate_agent", "link": f"/{ADMIN_URL}property/listing/", "permission": "content.admin.can_view_listings"},
+                    {"title": "Reservations", "icon": "calendar_month", "link": f"/{ADMIN_URL}booking/reservation/", "permission": "content.admin.can_view_reservations"},
+                    {"title": "Ownership claims", "icon": "verified_user", "link": f"/{ADMIN_URL}property/propertyownership/", "permission": "content.admin.can_view_ownership_claims"},
                 ],
             },
             {
@@ -181,8 +196,8 @@ UNFOLD = {
                 "separator": True,
                 "collapsible": True,
                 "items": [
-                    {"title": "Profiles", "icon": "group", "link": "/admin/accounts/profile/", "permission": "content.admin.can_view_profiles"},
-                    {"title": "Groups", "icon": "groups", "link": "/admin/auth/group/", "permission": "content.admin.can_view_groups"},
+                    {"title": "Profiles", "icon": "group", "link": f"/{ADMIN_URL}accounts/profile/", "permission": "content.admin.can_view_profiles"},
+                    {"title": "Groups", "icon": "groups", "link": f"/{ADMIN_URL}auth/group/", "permission": "content.admin.can_view_groups"},
                 ],
             },
         ],

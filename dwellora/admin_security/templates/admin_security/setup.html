@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Secure Dwellora Admin</title></head>
+<body style="font-family:system-ui,sans-serif;max-width:560px;margin:8vh auto;padding:24px;color:#17212b">
+<h1>Protect your admin account</h1><p>Add a new account in your authenticator app using this setup key, or open the authenticator link below.</p>
+<p><strong>Setup key</strong></p><code style="display:block;padding:14px;background:#f1f4f7;overflow-wrap:anywhere">{{ secret }}</code>
+<p><a href="{{ provisioning_uri }}">Open in an authenticator app</a></p>
+{% if error %}<p role="alert" style="color:#b42318">{{ error }}</p>{% endif %}
+<form method="post">{% csrf_token %}<label for="code">Six-digit authenticator code</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required><button type="submit">Confirm and secure admin</button></form>
+</body></html>
