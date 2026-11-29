@@ -363,6 +363,13 @@ class PublicListingAvailabilityView(APIView):
                 remaining = max(0, resource.capacity - overlapping)
                 if resource.inventory_mode == BookableResource.InventoryMode.EXCLUSIVE:
                     remaining = 1 if overlapping == 0 else 0
+                blocked = ReservationBlock.objects.filter(
+                    listing=listing,
+                    start_date__lt=end_date,
+                    end_date__gt=start_date,
+                ).filter(Q(resource__isnull=True) | Q(resource=resource)).exists()
+                if blocked:
+                    remaining = 0
                 try:
                     quote = calculate_reservation_quote(category, start_date, end_date, quantity)
                     quote_value = str(quote)
