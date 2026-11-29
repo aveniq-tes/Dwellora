@@ -178,7 +178,7 @@ class Reservation(models.Model):
         db_table = "booking_reservation"
         ordering = ["-created_at"]
         indexes = [
-            models.Index(fields=["customer", "status", "created_at"], name="reservation_customer_status_idx"),
+            models.Index(fields=["customer", "status", "created_at"], name="reservation_customer_idx"),
             models.Index(fields=["listing", "status", "start_date", "end_date"], name="reservation_listing_dates_idx"),
         ]
         constraints = [
