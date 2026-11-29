@@ -24,12 +24,20 @@ export default function Explore({onSignIn,isAuthenticated=false}:{onSignIn:()=>v
  const [search,setSearch]=useState('');
  const [offer,setOffer]=useState('all');
  const [start,setStart]=useState(tomorrow());
- const [end,setEnd]=useState(addDays(tomorrow(),2));\n const [quantity,setQuantity]=useState(1);
+ const [end,setEnd]=useState(addDays(tomorrow(),2));
+ const [quantity,setQuantity]=useState(1);
  const [availability,setAvailability]=useState<Record<number,Availability>>({});
  const [checking,setChecking]=useState<number|null>(null);
  const [availabilityError,setAvailabilityError]=useState<Record<number,string>>({});
- const [expanded,setExpanded]=useState<number|null>(null);\n const [hold,setHold]=useState<{id:number;status:string;expires_at?:string;quoted_total?:string;currency?:string}|null>(null);\n const [holdBusy,setHoldBusy]=useState<number|null>(null);\n const [holdMessage,setHoldMessage]=useState('');\n const [myBookings,setMyBookings]=useState<Array<{id:number;listing_headline:string;start_date:string;end_date:string;status:string;quoted_total:string;currency:string;expires_at?:string}>>([]);\n const [bookingsOpen,setBookingsOpen]=useState(false);\n const [bookingBusy,setBookingBusy]=useState<number|null>(null);
- useEffect(()=>{api.get<{results?:Listing[]}|Listing[]>('/property/listings/public/').then(data=>setListings(Array.isArray(data)?data:(data.results||[]))).catch(e=>setError(msg(e))).finally(()=>setLoading(false));},[]);\n useEffect(()=>{if(isAuthenticated)api.get<typeof myBookings>('/booking/reservations/mine/').then(setMyBookings).catch(()=>{});},[isAuthenticated]);
+ const [expanded,setExpanded]=useState<number|null>(null);
+ const [hold,setHold]=useState<{id:number;status:string;expires_at?:string;quoted_total?:string;currency?:string}|null>(null);
+ const [holdBusy,setHoldBusy]=useState<number|null>(null);
+ const [holdMessage,setHoldMessage]=useState('');
+ const [myBookings,setMyBookings]=useState<Array<{id:number;listing_headline:string;start_date:string;end_date:string;status:string;quoted_total:string;currency:string;expires_at?:string}>>([]);
+ const [bookingsOpen,setBookingsOpen]=useState(false);
+ const [bookingBusy,setBookingBusy]=useState<number|null>(null);
+ useEffect(()=>{api.get<{results?:Listing[]}|Listing[]>('/property/listings/public/').then(data=>setListings(Array.isArray(data)?data:(data.results||[]))).catch(e=>setError(msg(e))).finally(()=>setLoading(false));},[]);
+ useEffect(()=>{if(isAuthenticated)api.get<typeof myBookings>('/booking/reservations/mine/').then(setMyBookings).catch(()=>{});},[isAuthenticated]);
  const visible=useMemo(()=>listings.filter(l=>(offer==='all'||l.offer_type===offer)&&((l.headline+' '+l.property_title+' '+l.description).toLowerCase().includes(search.toLowerCase()))),[listings,offer,search]);
  async function check(l:Listing){setHold(null);setHoldMessage('');
    if(!start||!end||end<=start){setAvailabilityError(a=>({...a,[l.id]:'Choose a valid check-out date after check-in.'}));return;}
