@@ -1,0 +1,60 @@
+import { useEffect, useMemo, useState } from 'react';
+import { api, ApiError } from './lib/api';
+
+type Listing = {
+  id:number; headline:string; description?:string; property_title?:string;
+  offer_type?:'rent'|'sale'|'short_stay'; price?:string|number; currency?:string;
+  billing_period?:string; available_from?:string|null; availability_freshness?:string;
+  lister_license_summary?:{status?:string;license_type?:string;number_masked?:string};
+};
+type ResourceAvailability = {resource_id:number;name:string;code:string;resource_kind:string;capacity:number;available_quantity:number;available:boolean;quoted_total:string|null;quote_error?:unknown};
+type Accommodation = {accommodation_type_id:number;name:string;pricing_unit:string;base_price:string;currency:string;resources:ResourceAvailability[]};
+type Availability = {listing_id:number;start_date:string;end_date:string;quantity:number;accommodation_types:Accommodation[]};
+
+function msg(error:unknown){return error instanceof ApiError?error.message:error instanceof Error?error.message:'Could not load listings.'}
+function tomorrow(){const d=new Date();d.setDate(d.getDate()+1);return d.toISOString().slice(0,10)}
+function addDays(date:string,n:number){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)}
+function money(value:number|string|undefined,currency='GHS'){if(value==null)return 'Price not provided';return new Intl.NumberFormat('en-GH',{style:'currency',currency,maximumFractionDigits:2}).format(Number(value))}
+function period(value?:string){return value==='night'?'per night':value==='month'?'per month':value==='year'?'per year':value==='total'?'total price':''}
+
+export default function Explore({onSignIn,isAuthenticated=false}:{onSignIn:()=>void;isAuthenticated?:boolean}){
+ const [listings,setListings]=useState<Listing[]>([]);
+ const [loading,setLoading]=useState(true);
+ const [error,setError]=useState('');
+ const [search,setSearch]=useState('');
+ const [offer,setOffer]=useState('all');
+ const [start,setStart]=useState(tomorrow());
+ const [end,setEnd]=useState(addDays(tomorrow(),2));
+ const [quantity,setQuantity]=useState(1);
+ const [availability,setAvailability]=useState<Record<number,Availability>>({});
+ const [checking,setChecking]=useState<number|null>(null);
+ const [availabilityError,setAvailabilityError]=useState<Record<number,string>>({});
+ const [expanded,setExpanded]=useState<number|null>(null);
+ const [hold,setHold]=useState<{id:number;status:string;expires_at?:string;quoted_total?:string;currency?:string}|null>(null);
+ const [holdBusy,setHoldBusy]=useState<number|null>(null);
+ const [holdMessage,setHoldMessage]=useState('');
+ const [myBookings,setMyBookings]=useState<Array<{id:number;listing_headline:string;start_date:string;end_date:string;status:string;quoted_total:string;currency:string;expires_at?:string}>>([]);
+ const [bookingsOpen,setBookingsOpen]=useState(false);
+ const [bookingBusy,setBookingBusy]=useState<number|null>(null);
+ useEffect(()=>{api.get<{results?:Listing[]}|Listing[]>('/property/listings/public/').then(data=>setListings(Array.isArray(data)?data:(data.results||[]))).catch(e=>setError(msg(e))).finally(()=>setLoading(false));},[]);
+ useEffect(()=>{if(isAuthenticated)api.get<typeof myBookings>('/booking/reservations/mine/').then(setMyBookings).catch(()=>{});},[isAuthenticated]);
+ const visible=useMemo(()=>listings.filter(l=>(offer==='all'||l.offer_type===offer)&&((l.headline+' '+l.property_title+' '+l.description).toLowerCase().includes(search.toLowerCase()))),[listings,offer,search]);
+ async function check(l:Listing){setHold(null);setHoldMessage('');
+   if(!start||!end||end<=start){setAvailabilityError(a=>({...a,[l.id]:'Choose a valid check-out date after check-in.'}));return;}
+   setChecking(l.id);setExpanded(l.id);setAvailabilityError(a=>({...a,[l.id]:''}));
+   try{const data=await api.get<Availability>(`/booking/listings/${l.id}/availability/?start_date=${start}&end_date=${end}&quantity=${quantity}`);setAvailability(a=>({...a,[l.id]:data}));}
+   catch(e){setAvailabilityError(a=>({...a,[l.id]:msg(e)}));}
+   finally{setChecking(null);}
+ }
+ return <div className="explore-page">
+   <div className="explore-top"><div className="explore-brand"><span>DW</span><strong>Dwellora</strong></div><div className="explore-nav-actions">{isAuthenticated&&<button className="bookings-trigger" onClick={()=>setBookingsOpen(v=>!v)}>My reservations <span>{myBookings.length}</span></button>}<button className="explore-login" onClick={onSignIn}>{isAuthenticated?"Workspace":"Sign in"} <span>↗</span></button></div></div>
+   <section className="explore-hero"><div className="hero-copy"><p className="eyebrow">Stay. Settle. Discover.</p><h1>Find a place<br/><em>that fits your life.</em></h1><p>Discover verified accommodation listings with transparent costs and date-aware availability.</p></div><div className="hero-stamp"><span>GHANA</span><strong>01 / 16</strong><small>Regions, one place to begin.</small></div></section>
+   <section className="explore-search"><div className="search-field"><label>Search</label><input placeholder="City, property or keyword" value={search} onChange={e=>setSearch(e.target.value)}/></div><div className="search-field"><label>Stay type</label><select value={offer} onChange={e=>setOffer(e.target.value)}><option value="all">All accommodation</option><option value="short_stay">Short stays</option><option value="rent">Long-term rental</option><option value="sale">Properties for sale</option></select></div><div className="search-field"><label>Check-in</label><input type="date" value={start} min={tomorrow()} onChange={e=>{setStart(e.target.value);if(end<=e.target.value)setEnd(addDays(e.target.value,1));setAvailability({});}}/></div><div className="search-field"><label>Check-out</label><input type="date" value={end} min={addDays(start,1)} onChange={e=>{setEnd(e.target.value);setAvailability({});}}/></div><div className="search-field"><label>Units</label><div className="quantity-control"><button type="button" onClick={()=>setQuantity(q=>Math.max(1,q-1))}>−</button><strong>{quantity}</strong><button type="button" onClick={()=>setQuantity(q=>Math.min(10,q+1))}>+</button></div></div></section>
+   <section className="explore-results"><div className="results-heading"><div><p className="eyebrow">Public listings</p><h2>Places to explore <span>{loading?'':visible.length}</span></h2></div><div className="results-note">Listings with recent availability confirmation</div></div>
+   {loading?<div className="listing-skeleton">Finding places…</div>:error?<div className="explore-error">{error}</div>:visible.length===0?<div className="explore-empty"><strong>No matches found.</strong><p>Try another keyword or accommodation type.</p></div>:<div className="listing-grid">{visible.map((l,index)=><article className="stay-card" key={l.id}><div className="stay-art"><div className="stay-art-grid"/><span className="stay-number">DW / {String(index+1).padStart(2,'0')}</span><span className="stay-type">{l.offer_type?.replace('_',' ')||'Accommodation'}</span><div className="art-monogram">{(l.property_title||l.headline||'D').slice(0,1).toUpperCase()}</div><span className="art-line"/></div><div className="stay-content"><div className="stay-labels"><span>{l.availability_freshness==='fresh'?'Availability confirmed':'Listing'}</span>{l.lister_license_summary?.status==='verified'&&<span className="verified">● Verified provider</span>}</div><h3>{l.headline||l.property_title||'Accommodation listing'}</h3><p className="stay-location">{l.property_title||'Ghana'} <span>·</span> {l.offer_type?.replace('_',' ')}</p><p className="stay-description">{l.description||'Details available from the listing provider.'}</p><div className="stay-price"><strong>{money(l.price,l.currency||'GHS')}</strong><small>{period(l.billing_period)}</small></div><button className="check-availability" onClick={()=>check(l)} disabled={checking!==null}>{checking===l.id?'Checking dates…':expanded===l.id?'Refresh availability':'Check availability'}<span>→</span></button>
+     {availabilityError[l.id]&&<p className="availability-error">{availabilityError[l.id]}</p>}
+     {expanded===l.id&&availability[l.id]&&<div className="availability-panel"><div className="availability-head"><strong>Available options</strong><small>{start} → {end}</small></div>{availability[l.id].accommodation_types.length===0?<p className="muted">No bookable inventory has been configured for this listing.</p>:availability[l.id].accommodation_types.map(t=><div className="availability-type" key={t.accommodation_type_id}><div><strong>{t.name}</strong><small>{money(t.base_price,t.currency)} / {t.pricing_unit}</small></div>{t.resources.map(r=><div className="resource-row" key={r.resource_id}><span>{r.name||r.code}</span><span>{r.available?(` ${r.available_quantity} available`):'Unavailable'}</span>{r.available&&r.quoted_total&&<strong>{money(r.quoted_total,t.currency)}</strong>}</div>)}</div>)}{isAuthenticated?<div className="reserve-actions">{availability[l.id].accommodation_types.flatMap(t=>t.resources.filter(r=>r.available).map(r=>({r,t}))).map(({r,t})=><button className="reserve-cta" key={r.resource_id} disabled={holdBusy!==null} onClick={async()=>{setHoldBusy(r.resource_id);setHoldMessage("");try{const created=await api.post<{id:number;status:string;expires_at?:string;quoted_total?:string;currency?:string}>("/booking/reservations/holds/",{resource_id:r.resource_id,start_date:start,end_date:end,quantity:quantity});setHold(created);setHoldMessage("Your temporary hold is active. Confirm it before it expires.");}catch(err){setHoldMessage(msg(err));}finally{setHoldBusy(null);}}}>{holdBusy===r.resource_id?"Holding…":("Reserve "+(r.name||r.code))}<span>→</span></button>)}</div>:<button className="reserve-cta" onClick={onSignIn}>Sign in to reserve <span>→</span></button>}{hold&&<div className="hold-card"><strong>Hold #{hold.id} · {hold.status}</strong><p>{hold.quoted_total?money(hold.quoted_total,hold.currency||"GHS")+" estimated":""}{hold.expires_at?" · expires "+new Date(hold.expires_at).toLocaleTimeString():""}</p>{hold.status==="held"&&<div className="hold-actions"><button onClick={async()=>{try{const updated=await api.post<{status:string}>("/booking/reservations/"+hold.id+"/confirm/",{});setHold({...hold,status:updated.status});setHoldMessage("Reservation confirmed.");api.get<typeof myBookings>("/booking/reservations/mine/").then(setMyBookings);}catch(err){setHoldMessage(msg(err));}}}>Confirm reservation</button><button className="cancel-hold" onClick={async()=>{try{const updated=await api.post<{status:string}>("/booking/reservations/"+hold.id+"/cancel/",{});setHold({...hold,status:updated.status});setHoldMessage("Hold cancelled.");}catch(err){setHoldMessage(msg(err));}}}>Cancel hold</button></div>}</div>}{holdMessage&&<p className="availability-error">{holdMessage}</p>}</div>}
+   </div></article>)}</div>}
+   </section>{bookingsOpen&&<section className="my-bookings"><div className="bookings-heading"><h2>Your reservations</h2><button onClick={()=>setBookingsOpen(false)}>Close ×</button></div>{myBookings.length===0?<p className="muted">No reservations yet. Check availability and create your first hold.</p>:myBookings.map(b=><article className="booking-row" key={b.id}><div><strong>{b.listing_headline||"Accommodation booking"}</strong><small>{b.start_date} to {b.end_date}</small></div><span className={"booking-status "+b.status}>{b.status}</span><strong>{money(b.quoted_total,b.currency)}</strong>{b.status==="confirmed"&&<button className="cancel-booking" disabled={bookingBusy===b.id} onClick={async()=>{setBookingBusy(b.id);try{await api.post("/booking/reservations/"+b.id+"/cancel/",{});setMyBookings(await api.get<typeof myBookings>("/booking/reservations/mine/"));}catch(err){setHoldMessage(msg(err));}finally{setBookingBusy(null);}}}>Cancel</button>}</article>)}</section>}<footer className="explore-footer"><span>DWELLORA</span><p>Better information. Better property decisions.</p><small>Ghana · Built around transparency</small></footer>
+ </div>
+}

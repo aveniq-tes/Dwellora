@@ -101,3 +101,14 @@ The listing owner or current authorised manager may reject an active temporary h
 Returns the chronological status history to the customer or an authorised listing manager. Each event records the prior status, new status, event type, actor (when applicable), note and timestamp.
 
 History is append-only at the model and admin interface: users cannot edit or delete recorded events. Hold creation, customer confirmation, customer/manager cancellation, manager rejection and automatic expiry all create history events.
+
+
+## Date-aware public availability
+
+### `GET listings/{listing_id}/availability/?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD&quantity=1`
+
+Returns available quantities for each active accommodation type/resource over the requested date interval, using the same half-open date semantics as reservations. Active unexpired holds and confirmed reservations reduce availability. Expired holds are ignored even before cleanup runs.
+
+The response includes each resource's available quantity, whether the requested quantity can be accommodated, and a server-calculated quote where available. Monthly pricing validates complete calendar-month periods; other fixed pricing units follow the quote service rules. This endpoint is informational: inventory is checked again transactionally when the customer creates a hold.
+
+Required parameters: `start_date`, `end_date`. Optional: `quantity` (defaults to 1).

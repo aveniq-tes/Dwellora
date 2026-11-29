@@ -19,6 +19,11 @@ from .inventory_serializers import (
     ReservationSerializer,
     ReservationStatusEventSerializer,
 )
+from django.utils import timezone
+from django.db.models import Q, Sum
+
+from .services import calculate_reservation_quote
+
 from .services import (
     can_manage_listing,
     cancel_reservation,
@@ -314,3 +319,80 @@ class ReservationStatusHistoryView(generics.ListAPIView):
         ):
             raise PermissionDenied("You are not authorised to view this reservation's history.")
         return reservation.status_events.select_related("actor").all()
+
+
+class PublicListingAvailabilityView(APIView):
+    """Date-aware availability and server-calculated quotes for a public listing."""
+
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, listing_pk):
+        listing = get_object_or_404(public_listing_queryset(), pk=listing_pk)
+        start_raw = request.query_params.get("start_date")
+        end_raw = request.query_params.get("end_date")
+        quantity_raw = request.query_params.get("quantity", "1")
+        if not start_raw or not end_raw:
+            return Response(
+                {"detail": "start_date and end_date are required (YYYY-MM-DD)."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        from datetime import date
+        try:
+            start_date = date.fromisoformat(start_raw)
+            end_date = date.fromisoformat(end_raw)
+            quantity = int(quantity_raw)
+        except (ValueError, TypeError):
+            return Response({"detail": "Dates must use YYYY-MM-DD and quantity must be an integer."}, status=400)
+        if end_date <= start_date or quantity < 1:
+            return Response({"detail": "A valid date range and positive quantity are required."}, status=400)
+
+        now = timezone.now()
+        categories = AccommodationType.objects.filter(listing=listing, is_active=True).prefetch_related("resources")
+        results = []
+        for category in categories:
+            resource_results = []
+            for resource in category.resources.filter(is_active=True):
+                overlapping = resource.allocations.filter(
+                    reservation__start_date__lt=end_date,
+                    reservation__end_date__gt=start_date,
+                ).filter(
+                    Q(reservation__status=Reservation.Status.CONFIRMED)
+                    | Q(reservation__status=Reservation.Status.HELD, reservation__expires_at__gt=now)
+                ).aggregate(total=Sum("quantity"))["total"] or 0
+                remaining = max(0, resource.capacity - overlapping)
+                if resource.inventory_mode == BookableResource.InventoryMode.EXCLUSIVE:
+                    remaining = 1 if overlapping == 0 else 0
+                try:
+                    quote = calculate_reservation_quote(category, start_date, end_date, quantity)
+                    quote_value = str(quote)
+                    quote_error = None
+                except DjangoValidationError as exc:
+                    quote_value = None
+                    quote_error = getattr(exc, "message_dict", None) or exc.messages
+                resource_results.append({
+                    "resource_id": resource.pk,
+                    "code": resource.code,
+                    "name": resource.name,
+                    "resource_kind": resource.resource_kind,
+                    "inventory_mode": resource.inventory_mode,
+                    "capacity": resource.capacity,
+                    "available_quantity": remaining,
+                    "available": remaining >= quantity,
+                    "quoted_total": quote_value if remaining >= quantity else None,
+                    "quote_error": quote_error,
+                })
+            results.append({
+                "accommodation_type_id": category.pk,
+                "name": category.name,
+                "pricing_unit": category.pricing_unit,
+                "base_price": str(category.base_price),
+                "currency": category.currency,
+                "resources": resource_results,
+            })
+        return Response({
+            "listing_id": listing.pk,
+            "start_date": start_date.isoformat(),
+            "end_date": end_date.isoformat(),
+            "quantity": quantity,
+            "accommodation_types": results,
+        })
