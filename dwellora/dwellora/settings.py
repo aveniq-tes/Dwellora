@@ -113,6 +113,7 @@ ADMIN_URL = config("DJANGO_ADMIN_URL", default="operations-console").strip("/")
 if not ADMIN_URL or "/" in ADMIN_URL or ADMIN_URL.lower() == "admin":
     raise ImproperlyConfigured("DJANGO_ADMIN_URL must be one non-empty path segment other than admin.")
 ADMIN_URL += "/"
+LOGIN_URL = f"/{ADMIN_URL}login/"
 
 CORS_ALLOWED_ORIGINS = config("CORS_ALLOWED_ORIGINS", default="", cast=Csv())
 CSRF_TRUSTED_ORIGINS = config("CSRF_TRUSTED_ORIGINS", default="", cast=Csv())
