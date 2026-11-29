@@ -83,6 +83,61 @@ class ReservationMessagingAPITests(InventoryModelFixture):
             self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(self.reservation.messages.count(), 0)
 
+    def test_message_history_returns_latest_page_and_older_cursor(self):
+        for index in range(65):
+            ReservationMessage.objects.create(
+                reservation=self.reservation,
+                sender=self.customer,
+                body=f"Message {index + 1}",
+            )
+
+        request = self.factory.get(
+            f"/api/booking/reservations/{self.reservation.pk}/messages/"
+        )
+        force_authenticate(request, user=self.customer)
+        latest = ReservationMessagesView.as_view()(request, pk=self.reservation.pk)
+
+        self.assertEqual(latest.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(latest.data["results"]), 50)
+        self.assertTrue(latest.data["has_more"])
+        self.assertEqual(latest.data["results"][0]["body"], "Message 16")
+        self.assertEqual(latest.data["results"][-1]["body"], "Message 65")
+
+        cursor = latest.data["next_before"]
+        request = self.factory.get(
+            f"/api/booking/reservations/{self.reservation.pk}/messages/?before={cursor}"
+        )
+        force_authenticate(request, user=self.customer)
+        older = ReservationMessagesView.as_view()(request, pk=self.reservation.pk)
+
+        self.assertEqual(len(older.data["results"]), 15)
+        self.assertFalse(older.data["has_more"])
+        self.assertEqual(older.data["results"][0]["body"], "Message 1")
+        self.assertEqual(older.data["results"][-1]["body"], "Message 15")
+        self.assertLess(older.data["results"][-1]["id"], latest.data["results"][0]["id"])
+
+    def test_message_page_size_is_bounded_and_cursor_is_validated(self):
+        for index in range(3):
+            ReservationMessage.objects.create(
+                reservation=self.reservation,
+                sender=self.customer,
+                body=f"Message {index + 1}",
+            )
+
+        request = self.factory.get(
+            f"/api/booking/reservations/{self.reservation.pk}/messages/?limit=10000"
+        )
+        force_authenticate(request, user=self.customer)
+        response = ReservationMessagesView.as_view()(request, pk=self.reservation.pk)
+        self.assertEqual(len(response.data["results"]), 3)
+
+        request = self.factory.get(
+            f"/api/booking/reservations/{self.reservation.pk}/messages/?before=invalid"
+        )
+        force_authenticate(request, user=self.customer)
+        response = ReservationMessagesView.as_view()(request, pk=self.reservation.pk)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
     def test_messages_are_append_only(self):
         message = ReservationMessage.objects.create(
             reservation=self.reservation,
