@@ -28,7 +28,7 @@ class AccommodationTypeSerializer(serializers.ModelSerializer):
         model = AccommodationType
         fields = (
             "id", "name", "description", "pricing_unit", "base_price",
-            "currency", "resources",
+            "currency", "is_active", "resources",
         )
         read_only_fields = fields
 
