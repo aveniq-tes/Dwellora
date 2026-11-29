@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .inventory_models import Reservation
-from .messaging_models import ReservationMessage, ReservationConversationState
+from .messaging_models import ReservationMessage, ReservationConversationState, ReservationNotification
 from .messaging_serializers import ReservationMessageSerializer
 from .services import can_manage_listing
 
@@ -98,6 +98,7 @@ class ReservationMessagesView(ReservationParticipantView):
             ),
         })
 
+    @transaction.atomic
     def post(self, request, pk):
         reservation = self.get_reservation(pk, request.user)
         body = request.data.get("body", "")
@@ -113,6 +114,38 @@ class ReservationMessagesView(ReservationParticipantView):
             sender=request.user,
             body=body,
         )
+
+        # Notify only the other real reservation participant. Staff access is
+        # administrative and does not make staff a conversation participant.
+        recipient = None
+        listing = reservation.listing
+        authorization = getattr(listing, "authorization", None)
+        if request.user.pk == reservation.customer_id:
+            if listing.has_current_authority():
+                recipient = (
+                    authorization.lister
+                    if authorization is not None
+                    else listing.lister
+                )
+        elif (
+            authorization is not None
+            and authorization.lister_id == request.user.pk
+            and authorization.is_current()
+        ) or (
+            authorization is None
+            and listing.lister_id == request.user.pk
+            and listing.has_current_authority()
+        ):
+            recipient = reservation.customer
+
+        if recipient is not None and recipient.pk != request.user.pk:
+            ReservationNotification.objects.get_or_create(
+                recipient=recipient,
+                reservation=reservation,
+                message=message,
+                event_type=ReservationNotification.EventType.MESSAGE_RECEIVED,
+            )
+
         return Response(
             ReservationMessageSerializer(message).data,
             status=status.HTTP_201_CREATED,

@@ -5,6 +5,8 @@ import { endpoints } from './lib/endpoints';
 import { useRecords } from './hooks/useRecords';
 import type { ApiRecord, Profile } from './types/api';
 import Explore from './Explore';
+import NotificationInbox from './NotificationInbox';
+import ReservationConversation from './ReservationConversation';
 
 const configs = {
   properties: { label: 'Properties', fields: ['title', 'property_type', 'region', 'city', 'furnished', 'parking', 'water_available', 'internet_available', 'kitchen_available'] },
@@ -162,6 +164,7 @@ export default function App() {
   const [booting,setBooting]=useState(true);
   const [resource,setResource]=useState<Resource>('properties');
   const [screen,setScreen]=useState<'explore'|'workspace'>('explore');
+  const [activeReservation,setActiveReservation]=useState<number|null>(null);
 
   async function loadProfile() {
     const profiles=await api.get<Profile[]>(endpoints.accounts.list);
@@ -177,7 +180,7 @@ export default function App() {
     return ()=>window.removeEventListener('dwellora:auth-expired',onExpired);
   },[]);
 
-  function signOut(){clearSession();setUser(null);setResource('properties');}
+  function signOut(){clearSession();setUser(null);setResource('properties');setActiveReservation(null);}
   async function authenticated(){await loadProfile();}
 
   if(booting)return <div className="boot-screen"><span className="brand-mark">DW</span><p>Connecting to Dwellora…</p></div>;
@@ -186,6 +189,7 @@ export default function App() {
   const visible=(Object.keys(configs) as Resource[]).filter(item=>item!=='bookings'||user.is_staff===true);
   return <>
     <aside><div className="brand"><span>DW</span><div>Dwellora<small>PROPERTY WORKSPACE</small></div></div><nav><button className={screen==='explore'?'active':''} onClick={()=>setScreen('explore')}>Explore stays</button><button className={screen==='workspace'?'active':''} onClick={()=>setScreen('workspace')}>My workspace</button>{visible.map(item=><button className={resource===item?'active':''} onClick={()=>setResource(item)} key={item}>{configs[item].label}</button>)}</nav><div className="nav-note"><strong>{user.username}</strong><small>{user.email||'Dwellora member'}</small></div></aside>
-    <main>{screen==='explore'?<Explore onSignIn={()=>setScreen('workspace')}/>:<><header><div><span className="kicker">OPERATIONS</span><strong>Property workspace</strong></div><div className="header-user"><span>{user.is_staff?'Staff account':'Member account'}</span><button className="secondary" onClick={signOut}>Sign out</button></div></header><ResourcePage resource={resource} user={user}/></>}</main>
+    <main>{screen==='explore'?<Explore onSignIn={()=>setScreen('workspace')}/>:<><header><div><span className="kicker">OPERATIONS</span><strong>Property workspace</strong></div><div className="header-user"><span>{user.is_staff?'Staff account':'Member account'}</span><NotificationInbox onOpenReservation={id=>setActiveReservation(id)}/><button className="secondary" onClick={signOut}>Sign out</button></div></header><ResourcePage resource={resource} user={user}/></>}</main>
+    {activeReservation!==null&&<div className="reservation-chat-overlay" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setActiveReservation(null);}}><div role="dialog" aria-modal="true" aria-label={`Reservation ${activeReservation} conversation`}><ReservationConversation reservationId={activeReservation} onClose={()=>setActiveReservation(null)}/></div></div>}
   </>;
 }

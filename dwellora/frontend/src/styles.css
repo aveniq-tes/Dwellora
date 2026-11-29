@@ -225,3 +225,33 @@
 .reservation-chat-overlay .reservation-chat{width:min(680px,100%);max-height:90vh;overflow:auto;box-shadow:0 25px 80px #10241b35}
 .provider-reservations .reservation-chat{margin-top:22px}
 @media(max-width:650px){.reservation-chat{padding:14px}.reservation-chat-compose>div{align-items:flex-start;flex-direction:column}.reservation-chat-compose button{width:100%}.chat-message{max-width:94%}.reservation-chat-overlay{padding:8px}}
+
+
+/* Reservation notification centre */
+.header-user{position:relative}
+.notification-inbox{position:relative;display:inline-flex;align-items:center}
+.notification-bell{position:relative;display:grid;place-items:center;width:38px;height:38px;border:1px solid #dfe7df;border-radius:50%;background:#fff;color:#244433;font-size:20px;cursor:pointer}
+.notification-bell:hover,.notification-bell:focus-visible{background:#edf4ee;outline:2px solid #9bbca4;outline-offset:2px}
+.notification-bell b{position:absolute;right:-4px;top:-5px;min-width:18px;height:18px;padding:0 4px;display:grid;place-items:center;border:2px solid #fff;border-radius:999px;background:#b94d3e;color:white;font-size:9px;line-height:1}
+.notification-popover{position:absolute;z-index:1300;right:0;top:calc(100% + 12px);width:min(420px,calc(100vw - 28px));max-height:min(620px,calc(100vh - 100px));overflow:auto;background:#fff;border:1px solid #e0e8e1;border-radius:14px;box-shadow:0 22px 65px #10241b24;color:#20372a}
+.notification-popover>header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 18px;background:#fff;border-bottom:1px solid #edf1ed}
+.notification-popover>header .eyebrow{margin:0 0 4px;font-size:9px;letter-spacing:.13em;color:#8b998f}
+.notification-popover>header h2{margin:0;font-size:19px;letter-spacing:-.03em}
+.notification-refresh,.notification-more{background:#eef3ee;color:#385344;border-radius:7px;padding:8px 10px;font-size:10px}
+.notification-list{display:grid}
+.notification-item{width:100%;display:grid;grid-template-columns:34px minmax(0,1fr) 7px;gap:10px;align-items:start;padding:14px 16px;text-align:left;background:#fff;color:#263d30;border-bottom:1px solid #f0f3ef;cursor:pointer}
+.notification-item:hover,.notification-item:focus-visible{background:#f7faf7;outline-offset:-2px}
+.notification-item.unread{background:#f3f8f3}
+.notification-avatar{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:#e4eee5;color:#315640;font-size:12px;font-weight:800}
+.notification-copy{min-width:0;display:grid;gap:5px}
+.notification-copy strong{font-size:11px;color:#2a4434}
+.notification-copy>span{font-size:11px;color:#64756a;line-height:1.45;overflow-wrap:anywhere}
+.notification-copy small{font-size:9px;color:#8b978f}
+.notification-item>i{width:7px;height:7px;margin-top:5px;border-radius:50%;background:#398252}
+.notification-empty{padding:28px 20px;text-align:center;color:#78877d;font-size:11px}
+.notification-empty strong{color:#294533;font-size:13px}
+.notification-empty p{margin:7px 0 0}
+.notification-error{margin:10px 14px;padding:9px 10px;border-radius:7px;background:#fff1ef;color:#a44439;font-size:10px}
+.notification-more{display:block;margin:12px auto 15px}
+.notification-refresh:disabled,.notification-more:disabled{opacity:.5;cursor:wait}
+@media(max-width:650px){.notification-popover{position:fixed;top:68px;right:12px;width:calc(100vw - 24px);max-height:calc(100vh - 82px)}.header-user{gap:8px}.notification-bell{width:35px;height:35px}}
