@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 from property.listing_models import Listing
 from property.listing_views import public_listing_queryset
 
-from .inventory_models import AccommodationType, BookableResource, Reservation
+from .inventory_models import AccommodationType, BookableResource, Reservation, ReservationBlock
 from .inventory_serializers import (
     AccommodationTypeSerializer,
     AccommodationTypeWriteSerializer,
@@ -396,3 +396,60 @@ class PublicListingAvailabilityView(APIView):
             "quantity": quantity,
             "accommodation_types": results,
         })
+
+
+class ManagedReservationBlockListCreateView(APIView):
+    """List and create blocked date ranges for a listing the user manages."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_listing(self, listing_pk, user):
+        listing = get_object_or_404(Listing.objects.select_related("authorization"), pk=listing_pk)
+        if not can_manage_listing(user, listing):
+            raise PermissionDenied("You are not authorised to manage this listing's calendar.")
+        return listing
+
+    def get(self, request, listing_pk):
+        listing = self.get_listing(listing_pk, request.user)
+        queryset = ReservationBlock.objects.filter(listing=listing).select_related("resource")
+        start = request.query_params.get("start_date")
+        end = request.query_params.get("end_date")
+        if start:
+            queryset = queryset.filter(end_date__gt=start)
+        if end:
+            queryset = queryset.filter(start_date__lt=end)
+        return Response(ReservationBlockSerializer(queryset, many=True).data)
+
+    def post(self, request, listing_pk):
+        listing = self.get_listing(listing_pk, request.user)
+        serializer = ReservationBlockSerializer(data=request.data, context={"listing": listing})
+        serializer.is_valid(raise_exception=True)
+        start, end = serializer.validated_data["start_date"], serializer.validated_data["end_date"]
+        resource = serializer.validated_data.get("resource")
+        resources = BookableResource.objects.filter(accommodation_type__listing=listing)
+        if resource:
+            resources = resources.filter(pk=resource.pk)
+        list(resources.select_for_update().values_list("pk", flat=True))
+        now = timezone.now()
+        reservations = Reservation.objects.filter(
+            listing=listing,
+            start_date__lt=end,
+            end_date__gt=start,
+        ).filter(Q(status=Reservation.Status.CONFIRMED)|Q(status=Reservation.Status.HELD,expires_at__gt=now))
+        if resource:
+            reservations = reservations.filter(allocations__resource=resource)
+        if reservations.exists():
+            return Response({"detail":"Cannot block dates that contain active holds or confirmed reservations."},status=409)
+        block = serializer.save(listing=listing,created_by=request.user)
+        return Response(ReservationBlockSerializer(block).data,status=status.HTTP_201_CREATED)
+
+
+class ManagedReservationBlockDetailView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def delete(self, request, listing_pk, block_pk):
+        listing = get_object_or_404(Listing.objects.select_related("authorization"), pk=listing_pk)
+        if not can_manage_listing(request.user, listing):
+            raise PermissionDenied("You are not authorised to manage this listing's calendar.")
+        block = get_object_or_404(ReservationBlock,pk=block_pk,listing=listing)
+        block.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
