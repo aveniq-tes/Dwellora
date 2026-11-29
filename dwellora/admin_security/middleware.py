@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as datetime_timezone
 
 from django.conf import settings
 from django.shortcuts import redirect
@@ -30,7 +30,7 @@ class AdminMFARequiredMiddleware(MiddlewareMixin):
         verified_at = request.session.get("admin_mfa_verified_at")
         if verified_at:
             try:
-                verified_time = timezone.datetime.fromtimestamp(float(verified_at), tz=timezone.get_current_timezone())
+                verified_time = datetime.fromtimestamp(float(verified_at), tz=datetime_timezone.utc)
             except (TypeError, ValueError, OverflowError):
                 verified_time = None
             if verified_time and timezone.now() - verified_time < self.SESSION_MAX_AGE:
