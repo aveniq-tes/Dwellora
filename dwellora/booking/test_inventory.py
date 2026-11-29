@@ -188,3 +188,151 @@ class ReservationModelTests(InventoryModelFixture):
         )
         with self.assertRaises(ValidationError):
             allocation.full_clean()
+
+class ReservationServiceTests(InventoryModelFixture):
+    def setUp(self):
+        super().setUp()
+        # The service only accepts publicly bookable listings. Publication gates
+        # are covered by the existing listing test suite.
+        Listing.objects.filter(pk=self.listing.pk).update(status=Listing.Status.PUBLISHED)
+
+    def test_nightly_quote_is_calculated_on_the_server(self):
+        from .services import calculate_reservation_quote
+
+        self.assertEqual(
+            calculate_reservation_quote(
+                self.accommodation_type,
+                date(2027, 2, 10),
+                date(2027, 2, 12),
+                2,
+            ),
+            Decimal("1800.00"),
+        )
+
+    def test_monthly_quote_requires_complete_calendar_months(self):
+        from .services import calculate_reservation_quote
+
+        self.accommodation_type.pricing_unit = AccommodationType.PricingUnit.MONTH
+        self.accommodation_type.base_price = Decimal("2000.00")
+        self.assertEqual(
+            calculate_reservation_quote(
+                self.accommodation_type,
+                date(2027, 1, 31),
+                date(2027, 3, 31),
+            ),
+            Decimal("4000.00"),
+        )
+        with self.assertRaises(ValidationError):
+            calculate_reservation_quote(
+                self.accommodation_type,
+                date(2027, 1, 10),
+                date(2027, 2, 9),
+            )
+
+    def test_overlapping_exclusive_resource_holds_are_rejected(self):
+        from .services import create_temporary_hold
+
+        create_temporary_hold(
+            customer=self.customer,
+            resource_id=self.resource.pk,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        with self.assertRaises(ValidationError):
+            create_temporary_hold(
+                customer=self.customer,
+                resource_id=self.resource.pk,
+                start_date=date(2027, 2, 11),
+                end_date=date(2027, 2, 13),
+            )
+
+    def test_adjacent_stays_do_not_overlap(self):
+        from .services import create_temporary_hold
+
+        create_temporary_hold(
+            customer=self.customer,
+            resource_id=self.resource.pk,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        next_hold = create_temporary_hold(
+            customer=self.customer,
+            resource_id=self.resource.pk,
+            start_date=date(2027, 2, 12),
+            end_date=date(2027, 2, 14),
+        )
+        self.assertEqual(next_hold.status, Reservation.Status.HELD)
+
+    def test_shared_capacity_is_accounted_for_across_overlapping_holds(self):
+        from .services import create_temporary_hold
+
+        self.resource.inventory_mode = BookableResource.InventoryMode.CAPACITY
+        self.resource.capacity = 4
+        self.resource.save()
+        create_temporary_hold(
+            customer=self.customer,
+            resource_id=self.resource.pk,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+            quantity=3,
+        )
+        with self.assertRaises(ValidationError):
+            create_temporary_hold(
+                customer=self.customer,
+                resource_id=self.resource.pk,
+                start_date=date(2027, 2, 11),
+                end_date=date(2027, 2, 13),
+                quantity=2,
+            )
+
+    def test_expired_hold_does_not_block_inventory(self):
+        from django.utils import timezone
+        from .services import create_temporary_hold
+
+        hold = create_temporary_hold(
+            customer=self.customer,
+            resource_id=self.resource.pk,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        Reservation.objects.filter(pk=hold.pk).update(
+            expires_at=timezone.now() - timedelta(minutes=1)
+        )
+        replacement = create_temporary_hold(
+            customer=self.customer,
+            resource_id=self.resource.pk,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        self.assertNotEqual(hold.pk, replacement.pk)
+
+    def test_cancellation_releases_inventory(self):
+        from .services import cancel_reservation, create_temporary_hold
+
+        hold = create_temporary_hold(
+            customer=self.customer,
+            resource_id=self.resource.pk,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        cancel_reservation(reservation_id=hold.pk, actor=self.customer)
+        replacement = create_temporary_hold(
+            customer=self.customer,
+            resource_id=self.resource.pk,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        self.assertEqual(replacement.status, Reservation.Status.HELD)
+
+    def test_confirmation_converts_hold_without_double_counting_itself(self):
+        from .services import confirm_reservation, create_temporary_hold
+
+        hold = create_temporary_hold(
+            customer=self.customer,
+            resource_id=self.resource.pk,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        confirmed = confirm_reservation(reservation_id=hold.pk)
+        self.assertEqual(confirmed.status, Reservation.Status.CONFIRMED)
+        self.assertIsNone(confirmed.expires_at)
