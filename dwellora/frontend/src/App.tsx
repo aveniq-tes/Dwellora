@@ -181,7 +181,7 @@ export default function App() {
   async function authenticated(){await loadProfile();}
 
   if(booting)return <div className="boot-screen"><span className="brand-mark">DW</span><p>Connecting to Dwellora…</p></div>;
-  if(!user)return screen==='explore'?<Explore onSignIn={()=>setScreen('workspace')}/>:<><button className="back-to-explore" onClick={()=>setScreen('explore')}>← Browse without signing in</button><AuthScreen onAuthenticated={authenticated}/></>;
+  if(!user)return screen==='explore'?<Explore onSignIn={()=>setScreen('workspace')} isAuthenticated={true}/>:<><button className="back-to-explore" onClick={()=>setScreen('explore')}>← Browse without signing in</button><AuthScreen onAuthenticated={authenticated}/></>;
 
   const visible=(Object.keys(configs) as Resource[]).filter(item=>item!=='bookings'||user.is_staff===true);
   return <>
