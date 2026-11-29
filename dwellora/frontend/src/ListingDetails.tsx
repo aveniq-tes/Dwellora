@@ -1,0 +1,18 @@
+import { useEffect, useState } from 'react';
+import { api, ApiError } from './lib/api';
+
+type ListingDetail = {
+ id:number; headline?:string; property_title?:string; description?:string; offer_type?:string;
+ price?:string|number; currency?:string; billing_period?:string; status?:string;
+ available_from?:string|null; costs_disclosed?:boolean; estimated_upfront_total?:string|null;
+ lister_license_summary?:{status?:string;license_type?:string;number_masked?:string};
+ charges?:Array<{id:number;charge_type:string;amount:string|null;currency:string;payer:string;frequency:string;is_required:boolean;description?:string}>;
+};
+function money(value:string|number|undefined,currency='GHS'){if(value==null)return 'Not specified';return new Intl.NumberFormat('en-GH',{style:'currency',currency,maximumFractionDigits:2}).format(Number(value));}
+function period(v?:string){return v==='night'?'per night':v==='month'?'per month':v==='year'?'per year':v==='total'?'total':'';}
+export default function ListingDetails({listingId,onClose,onCheck}:{listingId:number;onClose:()=>void;onCheck:()=>void}){
+ const [data,setData]=useState<ListingDetail|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState('');
+ const charges=data?.charges ?? [];
+ useEffect(()=>{api.get<ListingDetail>('/property/listings/'+listingId+'/').then(setData).catch(e=>setError(e instanceof ApiError?e.message:e instanceof Error?e.message:'Could not load listing details.')).finally(()=>setLoading(false));},[listingId]);
+ return <div className="detail-overlay" role="dialog" aria-modal="true" aria-label="Listing details" onClick={e=>{if(e.target===e.currentTarget)onClose();}}><div className="detail-drawer"><button className="detail-close" onClick={onClose} aria-label="Close listing details">×</button>{loading?<p>Loading listing details…</p>:error?<p className="availability-error" role="alert">{error}</p>:data&&<><p className="eyebrow">Listing information</p><h2>{data.headline||data.property_title||'Accommodation'}</h2><p className="detail-location">{data.property_title||'Property'} · {data.offer_type?.replace('_',' ')||'Accommodation'}</p><p>{data.description||'The provider has not supplied a description.'}</p><div className="detail-price">{money(data.price,data.currency||'GHS')} <small>{period(data.billing_period)}</small></div><div className="detail-summary-grid"><div><small>Listing status</small><strong>{data.status||'Public'}</strong></div><div><small>Available from</small><strong>{data.available_from||'Ask provider'}</strong></div><div><small>Provider verification</small><strong>{data.lister_license_summary?.status==='verified'?'Verified licence':'Not verified'}</strong></div><div><small>Costs disclosed</small><strong>{data.costs_disclosed?'Yes':'Not confirmed'}</strong></div></div>{charges.length>0&&<><h3>Fees and charges</h3>{charges.map(c=><div className="charge-row" key={c.id}><div><strong>{c.charge_type.replace('_',' ')}</strong><small>{c.description||c.frequency} · Paid by {c.payer}{c.is_required?' · Required':' · Optional'}</small></div><strong>{c.amount==null?'Not specified':money(c.amount,c.currency)}</strong></div>)}</>}{data.estimated_upfront_total&&<p className="detail-price">Estimated upfront: {money(data.estimated_upfront_total,data.currency||'GHS')}</p>}<button className="check-availability" onClick={onCheck}>Check dates & availability <span>→</span></button></>}</div></div>;
+}
