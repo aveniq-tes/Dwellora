@@ -224,3 +224,29 @@ class ReservationNotificationAPITests(InventoryModelFixture):
         notification = ReservationNotification.objects.get()
         self.assertEqual(notification.recipient_id, self.lister.pk)
         self.assertEqual(notification.event_type, "reservation_confirmed")
+
+
+    def test_completed_stay_notifies_guest_and_current_listing_contact(self):
+        from .services import complete_past_reservations
+        from datetime import date
+
+        reservation = self.make_reservation(
+            status=Reservation.Status.CONFIRMED,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        reservation.save()
+        self.assertEqual(
+            complete_past_reservations(as_of_date=date(2027, 2, 12)),
+            1,
+        )
+        notifications = ReservationNotification.objects.filter(
+            status_event__reservation=reservation,
+            event_type="reservation_completed",
+        )
+        self.assertSetEqual(
+            set(notifications.values_list("recipient_id", flat=True)),
+            {self.customer.pk, self.lister.pk},
+        )
+        guest_inbox = self.inbox(self.customer)
+        self.assertEqual(guest_inbox.data["results"][0]["title"], "Reservation stay completed")
