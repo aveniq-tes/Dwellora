@@ -1,8 +1,11 @@
 from datetime import timedelta
 
+from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.utils import timezone
+
+from unfold.admin import ModelAdmin as UnfoldModelAdmin
 
 from .models import AnnouncementBanner, FAQ, NavigationItem, NavigationMenu, Page, PageRevision
 
@@ -72,3 +75,9 @@ class ContentManagementTests(TestCase):
     def test_faq_is_unpublished_by_default(self):
         faq = FAQ.objects.create(question="How do I book?", answer="Choose a listing.")
         self.assertFalse(faq.is_published)
+
+
+    def test_cms_models_are_registered_with_unfold_admin(self):
+        for model in (Page, PageRevision, NavigationMenu, NavigationItem, AnnouncementBanner, FAQ):
+            self.assertIn(model, admin.site._registry)
+            self.assertIsInstance(admin.site._registry[model], UnfoldModelAdmin)
