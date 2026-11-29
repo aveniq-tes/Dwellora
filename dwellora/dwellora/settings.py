@@ -5,6 +5,7 @@ Local development defaults to SQLite; production database credentials must
 be supplied through environment variables.
 """
 from pathlib import Path
+import re
 from decouple import Csv, config
 from django.core.exceptions import ImproperlyConfigured
 
@@ -109,9 +110,14 @@ MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-ADMIN_URL = config("DJANGO_ADMIN_URL", default="operations-console").strip("/")
-if not ADMIN_URL or "/" in ADMIN_URL or ADMIN_URL.lower() == "admin":
-    raise ImproperlyConfigured("DJANGO_ADMIN_URL must be one non-empty path segment other than admin.")
+_admin_url_value = config("DJANGO_ADMIN_URL", default="")
+if not _admin_url_value and DEBUG:
+    _admin_url_value = "operations-console"
+ADMIN_URL = _admin_url_value.strip("/")
+if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", ADMIN_URL) or ADMIN_URL.lower() == "admin":
+    raise ImproperlyConfigured("DJANGO_ADMIN_URL must be one path segment using letters, numbers, hyphens or underscores.")
+if not DEBUG and (len(ADMIN_URL) < 32 or ADMIN_URL.lower().startswith("replace")):
+    raise ImproperlyConfigured("Production requires DJANGO_ADMIN_URL to be a secret path segment of at least 32 characters.")
 ADMIN_URL += "/"
 LOGIN_URL = f"/{ADMIN_URL}login/"
 
