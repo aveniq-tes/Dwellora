@@ -3,6 +3,7 @@ from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.views import APIView
 
 from property.listing_models import Listing
@@ -165,7 +166,7 @@ class ManagedListingReservationListView(generics.ListAPIView):
             pk=self.kwargs["listing_pk"],
         )
         if not can_manage_listing(self.request.user, listing):
-            return Reservation.objects.none()
+            raise PermissionDenied("You are not authorised to manage this listing's reservations.")
         return (
             Reservation.objects.filter(listing=listing)
             .select_related("listing", "customer")
