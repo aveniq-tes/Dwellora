@@ -11,6 +11,7 @@ from .inventory_models import (
     Reservation,
     ReservationAllocation,
     ReservationStatusEvent,
+    ReservationBlock,
 )
 
 
