@@ -1,5 +1,6 @@
 from rest_framework.test import APIRequestFactory, force_authenticate
-from django.core.exceptions import ProtectedError, ValidationError
+from django.core.exceptions import ValidationError
+from django.db.models.deletion import ProtectedError
 from rest_framework import status
 
 from .messaging_models import ReservationMessage
@@ -33,11 +34,11 @@ class ReservationMessagingAPITests(InventoryModelFixture):
         force_authenticate(request, user=self.customer)
         received = ReservationMessagesView.as_view()(request, pk=self.reservation.pk)
         self.assertEqual(received.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(received.data), 1)
-        self.assertEqual(received.data[0]["body"], "Hello, what time is check-in?")
+        self.assertEqual(len(received.data["results"]), 1)
+        self.assertEqual(received.data["results"][0]["body"], "Hello, what time is check-in?")
 
     def test_authorised_listing_provider_can_reply(self):
-        message = ReservationMessage.objects.create(
+        ReservationMessage.objects.create(
             reservation=self.reservation,
             sender=self.customer,
             body="Could you confirm the arrival instructions?",
