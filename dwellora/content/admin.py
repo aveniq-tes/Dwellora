@@ -33,7 +33,7 @@ class PageAdmin(ModelAdmin):
     search_fields = ("title", "slug", "summary", "body", "meta_title")
     prepopulated_fields = {"slug": ("title",)}
     autocomplete_fields = ("author",)
-    readonly_fields = ("published_at", "created_at", "updated_at")
+    readonly_fields = ("status", "published_at", "created_at", "updated_at")
     inlines = (PageRevisionInline,)
     list_per_page = 30
     fieldsets = (
