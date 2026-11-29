@@ -1,0 +1,39 @@
+import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { api, ApiError } from './lib/api';
+
+type Message = {id:number;reservation:number;sender_id:number;sender_username:string;body:string;created_at:string};
+function errorText(error:unknown){return error instanceof ApiError?error.message:error instanceof Error?error.message:'Could not load this conversation.'}
+
+export default function ReservationConversation({reservationId,onClose}:{reservationId:number;onClose?:()=>void}){
+ const [messages,setMessages]=useState<Message[]>([]);
+ const [body,setBody]=useState('');
+ const [loading,setLoading]=useState(true);
+ const [sending,setSending]=useState(false);
+ const [error,setError]=useState('');
+ const [currentUserId,setCurrentUserId]=useState<number|null>(null);
+
+ const load=useCallback(async()=>{
+  try{const rows=await api.get<Message[]>(`/booking/reservations/${reservationId}/messages/`);setMessages(rows);setError('');}
+  catch(e){setError(errorText(e));}
+  finally{setLoading(false);}
+ },[reservationId]);
+
+ useEffect(()=>{load();const timer=window.setInterval(load,15000);return()=>window.clearInterval(timer);},[load]);
+ useEffect(()=>{api.get<Array<{id:number}>|{id:number}>('/accounts/profile/view_details/').then(profile=>{const current=Array.isArray(profile)?profile[0]:profile;if(current?.id)setCurrentUserId(Number(current.id));}).catch(()=>{});},[]);
+
+ async function send(event:FormEvent){
+  event.preventDefault();const text=body.trim();if(!text||sending)return;
+  setSending(true);setError('');
+  try{const created=await api.post<Message>(`/booking/reservations/${reservationId}/messages/`,{body:text});setMessages(rows=>[...rows,created]);setBody('');}
+  catch(e){setError(errorText(e));}
+  finally{setSending(false);}
+ }
+ return <section className="reservation-chat" aria-label={`Conversation for reservation ${reservationId}`}>
+  <header className="reservation-chat-head"><div><p className="eyebrow">Private conversation</p><h3>Reservation #{reservationId}</h3><small>Only the guest and authorised listing provider can read these messages.</small></div>{onClose&&<button type="button" className="chat-close" onClick={onClose}>Close ×</button>}</header>
+  <div className="reservation-chat-messages" aria-live="polite">
+   {loading?<p className="muted">Loading messages…</p>:messages.length===0?<div className="chat-empty"><strong>Start the conversation</strong><p>Ask a question about arrival, facilities or your reservation.</p></div>:messages.map(message=><article className={`chat-message ${currentUserId===message.sender_id?'mine':'theirs'}`} key={message.id}><div className="chat-message-meta"><strong>{currentUserId===message.sender_id?'You':message.sender_username}</strong><time>{new Date(message.created_at).toLocaleString()}</time></div><p>{message.body}</p></article>)}
+  </div>
+  {error&&<p className="availability-error" role="alert">{error}</p>}
+  <form className="reservation-chat-compose" onSubmit={send}><textarea value={body} onChange={e=>setBody(e.target.value)} maxLength={4000} rows={3} placeholder="Write a message…" aria-label="Message" required/><div><small>{body.length}/4000 · Messages refresh automatically</small><button type="submit" disabled={!body.trim()||sending}>{sending?'Sending…':'Send message →'}</button></div></form>
+ </section>;
+}

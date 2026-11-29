@@ -14,6 +14,8 @@ urlpatterns = [
     path('hostel_delete/<int:pk>/', HostelBookingDestroyView.as_view(), name='hostel_booking_destroy'),
 ]
 
+from .messaging_views import ReservationMessagesView
+
 from .inventory_views import (
     ManagedListingReservationListView,
     ManagedAccommodationTypeListCreateView,
@@ -43,6 +45,7 @@ urlpatterns += [
     path("reservations/mine/<int:pk>/", MyReservationDetailView.as_view(), name="my_reservation_detail"),
     path("reservations/<int:pk>/confirm/", ReservationConfirmView.as_view(), name="reservation_confirm"),
     path("reservations/<int:pk>/cancel/", ReservationCancelView.as_view(), name="reservation_cancel"),
+    path("reservations/<int:pk>/messages/", ReservationMessagesView.as_view(), name="reservation_messages"),
 ]
 
 urlpatterns += [
