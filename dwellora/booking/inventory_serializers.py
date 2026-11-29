@@ -1,0 +1,77 @@
+from rest_framework import serializers
+
+from property.listing_models import Listing
+
+from .inventory_models import (
+    AccommodationType,
+    BookableResource,
+    Reservation,
+    ReservationAllocation,
+)
+
+
+class BookableResourceSummarySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BookableResource
+        fields = ("id", "code", "name", "resource_kind", "inventory_mode", "capacity")
+        read_only_fields = fields
+
+
+class AccommodationTypeSerializer(serializers.ModelSerializer):
+    resources = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AccommodationType
+        fields = (
+            "id", "name", "description", "pricing_unit", "base_price",
+            "currency", "resources",
+        )
+        read_only_fields = fields
+
+    def get_resources(self, obj):
+        resources = obj.resources.filter(is_active=True).order_by("code")
+        return BookableResourceSummarySerializer(resources, many=True).data
+
+
+class ReservationHoldCreateSerializer(serializers.Serializer):
+    resource_id = serializers.IntegerField(min_value=1)
+    start_date = serializers.DateField()
+    end_date = serializers.DateField()
+    quantity = serializers.IntegerField(min_value=1, default=1)
+    customer_note = serializers.CharField(max_length=2000, required=False, allow_blank=True, default="")
+
+    def validate(self, attrs):
+        if attrs["end_date"] <= attrs["start_date"]:
+            raise serializers.ValidationError({
+                "end_date": "End date must be after start date."
+            })
+        return attrs
+
+
+class ReservationAllocationReadSerializer(serializers.ModelSerializer):
+    resource_code = serializers.CharField(source="resource.code", read_only=True)
+    accommodation_type = serializers.CharField(
+        source="resource.accommodation_type.name", read_only=True
+    )
+    resource_kind = serializers.CharField(source="resource.resource_kind", read_only=True)
+
+    class Meta:
+        model = ReservationAllocation
+        fields = ("resource_code", "accommodation_type", "resource_kind", "quantity")
+        read_only_fields = fields
+
+
+class ReservationSerializer(serializers.ModelSerializer):
+    listing_headline = serializers.CharField(source="listing.headline", read_only=True)
+    allocations = ReservationAllocationReadSerializer(many=True, read_only=True)
+    customer_id = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = Reservation
+        fields = (
+            "id", "listing", "listing_headline", "customer_id",
+            "start_date", "end_date", "status", "expires_at",
+            "quoted_total", "currency", "pricing_unit", "customer_note",
+            "allocations", "created_at", "updated_at",
+        )
+        read_only_fields = fields
