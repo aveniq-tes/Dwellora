@@ -31,6 +31,8 @@ from .inventory_views import (
     ReservationHoldCreateView,
 )
 
+from .messaging_views import ReservationMessagesView
+
 urlpatterns += [
     # Unified accommodation inventory and reservation API.
     path("listings/<int:listing_pk>/inventory/", PublicListingInventoryView.as_view(), name="listing_inventory"),
@@ -41,6 +43,7 @@ urlpatterns += [
     path("reservations/mine/<int:pk>/", MyReservationDetailView.as_view(), name="my_reservation_detail"),
     path("reservations/<int:pk>/confirm/", ReservationConfirmView.as_view(), name="reservation_confirm"),
     path("reservations/<int:pk>/cancel/", ReservationCancelView.as_view(), name="reservation_cancel"),
+    path("reservations/<int:pk>/messages/", ReservationMessagesView.as_view(), name="reservation_messages"),
 ]
 
 urlpatterns += [
