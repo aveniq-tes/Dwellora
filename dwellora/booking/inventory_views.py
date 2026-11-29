@@ -22,7 +22,7 @@ from .inventory_serializers import (
 from django.utils import timezone
 from django.db.models import Q, Sum
 
-from .services import (
+from .services import calculate_reservation_quote\n\nfrom .services import (
     can_manage_listing,
     cancel_reservation,
     confirm_reservation,
