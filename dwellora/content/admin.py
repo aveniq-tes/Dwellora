@@ -2,6 +2,7 @@ from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Max
+from django.utils import timezone
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
 
 from .models import AnnouncementBanner, FAQ, NavigationItem, NavigationMenu, Page, PageRevision
@@ -57,7 +58,10 @@ class PageAdmin(ModelAdmin):
 
     @admin.action(description="Return selected pages to draft")
     def return_to_draft(self, request, queryset):
-        count = queryset.update(status=Page.Status.DRAFT, published_at=None)
+        count = 0
+        for page in queryset:
+            page.unpublish()
+            count += 1
         self.message_user(request, f"Returned {count} page(s) to draft.")
 
     @admin.action(description="Archive selected pages")
@@ -137,12 +141,12 @@ class AnnouncementBannerAdmin(ModelAdmin):
 
     @admin.action(description="Activate selected banners")
     def activate_banners(self, request, queryset):
-        count = queryset.update(is_active=True)
+        count = queryset.update(is_active=True, updated_at=timezone.now())
         self.message_user(request, f"Activated {count} banner(s).")
 
     @admin.action(description="Deactivate selected banners")
     def deactivate_banners(self, request, queryset):
-        count = queryset.update(is_active=False)
+        count = queryset.update(is_active=False, updated_at=timezone.now())
         self.message_user(request, f"Deactivated {count} banner(s).")
 
 
