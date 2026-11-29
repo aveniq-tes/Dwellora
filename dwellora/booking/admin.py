@@ -28,6 +28,13 @@ class AccommodationTypeAdmin(admin.ModelAdmin):
     list_display = ("name", "listing", "pricing_unit", "base_price", "currency", "is_active")
     list_filter = ("pricing_unit", "is_active", "currency")
     search_fields = ("name", "listing__headline", "listing__property__title")
+    readonly_fields = tuple(field.name for field in AccommodationType._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(BookableResource)
@@ -36,6 +43,13 @@ class BookableResourceAdmin(admin.ModelAdmin):
     list_filter = ("resource_kind", "inventory_mode", "is_active")
     search_fields = ("code", "name", "accommodation_type__name", "accommodation_type__listing__headline")
     autocomplete_fields = ("accommodation_type",)
+    readonly_fields = tuple(field.name for field in BookableResource._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(Reservation)
@@ -44,7 +58,7 @@ class ReservationAdmin(admin.ModelAdmin):
     list_filter = ("status", "pricing_unit", "currency", "start_date")
     search_fields = ("customer__username", "listing__headline", "listing__property__title")
     readonly_fields = tuple(field.name for field in Reservation._meta.fields)
-    inlines = (ReservationAllocationInline,)
+    inlines = ()
 
     def has_add_permission(self, request):
         return False
