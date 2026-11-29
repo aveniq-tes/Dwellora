@@ -6,13 +6,14 @@ on:
       - master
       - "stabilization/**"
       - "feat/reservation-messaging"
+      - "feat/reservation-*"
   pull_request:
     branches:
       - master
   workflow_dispatch:
 
 concurrency:
-  group: dwellora-ci-${{ github.event.pull_request.head.ref || github.ref_name }}
+  group: dwellora-ci-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 permissions:
