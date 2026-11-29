@@ -1,4 +1,5 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 import { api, ApiError } from './lib/api';
 
 type Message = {id:number;reservation:number;sender_id:number;sender_username:string;body:string;created_at:string};
