@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from django.contrib.auth.models import Group
@@ -155,7 +156,7 @@ class ContentManagementTests(TestCase):
             bio="Dwellora administrator",
         )
         self.client.force_login(editor)
-        response = self.client.get("/admin/")
+        response = self.client.get(reverse("admin:index"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Dwellora operations")
         self.assertContains(response, "Content management")
