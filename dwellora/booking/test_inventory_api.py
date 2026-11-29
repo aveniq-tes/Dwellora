@@ -198,6 +198,29 @@ class InventoryManagementAPITests(InventoryModelFixture):
             AccommodationType.objects.filter(listing=self.listing, name="Deluxe suite").exists()
         )
 
+    def test_lister_loses_inventory_management_when_ownership_is_revoked(self):
+        from property.listing_models import PropertyOwnership
+
+        PropertyOwnership.objects.filter(
+            property=self.listing.property,
+            claimant=self.lister,
+        ).update(status=PropertyOwnership.Status.REVOKED)
+        request = self.factory.post(
+            f"/api/booking/listings/{self.listing.pk}/inventory/manage/",
+            {"name": "Should not be created", "base_price": "1.00"},
+            format="json",
+        )
+        force_authenticate(request, user=self.lister)
+        response = ManagedAccommodationTypeListCreateView.as_view()(
+            request, listing_pk=self.listing.pk
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(
+            AccommodationType.objects.filter(
+                listing=self.listing, name="Should not be created"
+            ).exists()
+        )
+
     def test_unrelated_user_cannot_create_accommodation_inventory(self):
         request = self.factory.post(
             f"/api/booking/listings/{self.listing.pk}/inventory/manage/",
