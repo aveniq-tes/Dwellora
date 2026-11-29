@@ -19,6 +19,8 @@ from .inventory_views import (
     ReservationCancelView,
     ReservationConfirmView,
     ReservationHoldCreateView,
+    ManagedReservationBlockListCreateView,
+    ManagedReservationBlockDetailView,
 )
 from .test_inventory import InventoryModelFixture
 
