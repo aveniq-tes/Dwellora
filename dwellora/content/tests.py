@@ -81,3 +81,23 @@ class ContentManagementTests(TestCase):
         for model in (Page, PageRevision, NavigationMenu, NavigationItem, AnnouncementBanner, FAQ):
             self.assertIn(model, admin.site._registry)
             self.assertIsInstance(admin.site._registry[model], UnfoldModelAdmin)
+
+
+    def test_admin_dashboard_exposes_content_and_marketplace_counts(self):
+        from django.test import RequestFactory
+        from .dashboard import dashboard_callback
+
+        Page.objects.create(title="Published", body="Published content", status=Page.Status.PUBLISHED, published_at=timezone.now())
+        Page.objects.create(title="Draft", body="Draft content")
+        AnnouncementBanner.objects.create(
+            title="Maintenance",
+            message="A short maintenance notice",
+            starts_at=timezone.now() - timedelta(minutes=1),
+            is_active=True,
+        )
+        context = dashboard_callback(RequestFactory().get("/admin/"), {})
+        dashboard = context["dwellora_dashboard"]
+        self.assertEqual(dashboard["published_pages"], 1)
+        self.assertEqual(dashboard["draft_pages"], 1)
+        self.assertEqual(dashboard["active_announcements"], 1)
+        self.assertEqual(list(dashboard["recent_pages"].values_list("title", flat=True)), ["Draft", "Published"])
