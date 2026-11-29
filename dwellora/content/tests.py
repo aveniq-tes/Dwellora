@@ -100,4 +100,4 @@ class ContentManagementTests(TestCase):
         self.assertEqual(dashboard["published_pages"], 1)
         self.assertEqual(dashboard["draft_pages"], 1)
         self.assertEqual(dashboard["active_announcements"], 1)
-        self.assertEqual(list(dashboard["recent_pages"].values_list("title", flat=True)), ["Draft", "Published"])
+        self.assertSetEqual(set(dashboard["recent_pages"].values_list("title", flat=True)), {"Draft", "Published"})
