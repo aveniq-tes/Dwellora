@@ -59,3 +59,11 @@ urlpatterns += [
     path("listings/<int:listing_pk>/calendar/blocks/", ManagedReservationBlockListCreateView.as_view(), name="managed_reservation_blocks"),
     path("listings/<int:listing_pk>/calendar/blocks/<int:block_pk>/", ManagedReservationBlockDetailView.as_view(), name="managed_reservation_block_detail"),
 ]
+
+
+from .notification_views import ReservationNotificationInboxView, ReservationNotificationReadView
+
+urlpatterns += [
+    path("notifications/", ReservationNotificationInboxView.as_view(), name="reservation_notification_inbox"),
+    path("notifications/<int:pk>/read/", ReservationNotificationReadView.as_view(), name="reservation_notification_read"),
+]
