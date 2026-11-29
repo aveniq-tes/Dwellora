@@ -98,6 +98,7 @@ class ReservationMessagesView(ReservationParticipantView):
             ),
         })
 
+    @transaction.atomic
     def post(self, request, pk):
         reservation = self.get_reservation(pk, request.user)
         body = request.data.get("body", "")
