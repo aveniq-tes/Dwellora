@@ -68,3 +68,36 @@ Unrelated users receive `403 Forbidden`. Results include customer ID and reserva
 - A hold is not a payment and does not represent money collected.
 - Payment gateway integration, refunds, manager acceptance workflows, and notifications are deliberately outside this API stage.
 - Legacy `HostelBooking` endpoints remain unchanged and staff-only while legacy data migration is planned separately.
+
+
+## Provider inventory workspace
+
+These routes require authentication and current listing authority (the listing lister, a currently approved delegate, or staff).
+
+### `GET|POST listings/{listing_id}/inventory/manage/`
+
+GET lists the listing's accommodation categories, including inactive categories and their resources. POST creates a category with a name, description, pricing unit, server-owned base price, currency and active flag. Sale listings cannot receive accommodation inventory.
+
+### `PATCH listings/{listing_id}/inventory/types/{type_id}/`
+
+Updates a category's description, pricing configuration or active state. Existing reservations retain their quoted price and currency snapshot.
+
+### `GET|POST listings/{listing_id}/inventory/types/{type_id}/resources/`
+
+Lists or creates physical inventory under a category. A resource can represent a room, apartment, bed or shared space. Exclusive inventory must have capacity one; capacity-controlled inventory can hold multiple allocations.
+
+### `PATCH listings/{listing_id}/inventory/resources/{resource_id}/`
+
+Updates resource details or disables the resource. Resources are not hard-deleted, preserving historical reservation references.
+
+## Reservation decisions and audit history
+
+### `POST reservations/{reservation_id}/reject/`
+
+The listing owner or current authorised manager may reject an active temporary hold. The request may include a short reason. A rejected hold releases its inventory immediately.
+
+### `GET reservations/{reservation_id}/history/`
+
+Returns the chronological status history to the customer or an authorised listing manager. Each event records the prior status, new status, event type, actor (when applicable), note and timestamp.
+
+History is append-only at the model and admin interface: users cannot edit or delete recorded events. Hold creation, customer confirmation, customer/manager cancellation, manager rejection and automatic expiry all create history events.
