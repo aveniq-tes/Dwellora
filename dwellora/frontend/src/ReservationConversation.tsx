@@ -19,7 +19,7 @@ export default function ReservationConversation({reservationId,onClose}:{reserva
  },[reservationId]);
 
  useEffect(()=>{load();const timer=window.setInterval(load,15000);return()=>window.clearInterval(timer);},[load]);
- useEffect(()=>{api.get<{id:number}>('/accounts/profile/view_details/').then(profile=>setCurrentUserId(Number(profile.id))).catch(()=>{});},[]);
+ useEffect(()=>{api.get<Array<{id:number}>|{id:number}>('/accounts/profile/view_details/').then(profile=>{const current=Array.isArray(profile)?profile[0]:profile;if(current?.id)setCurrentUserId(Number(current.id));}).catch(()=>{});},[]);
 
  async function send(event:FormEvent){
   event.preventDefault();const text=body.trim();if(!text||sending)return;
