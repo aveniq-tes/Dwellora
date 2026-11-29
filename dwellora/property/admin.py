@@ -48,7 +48,7 @@ class PropertyOwnershipAdmin(ModelAdmin):
 
 
 @admin.register(ListingAuthorization)
-class ListingAuthorizationAdmin(admin.ModelAdmin):
+class ListingAuthorizationAdmin(ModelAdmin):
     list_display = ("property", "ownership", "lister", "authority_type", "status", "valid_from", "valid_until", "reviewed_by")
     list_filter = ("status", "authority_type", "valid_until")
     search_fields = ("property__title", "lister__username", "ownership__claimant__username")
@@ -90,7 +90,7 @@ class ListingAuthorizationAdmin(admin.ModelAdmin):
 
 
 @admin.register(Listing)
-class ListingAdmin(admin.ModelAdmin):
+class ListingAdmin(ModelAdmin):
     list_display = ("headline", "property", "lister", "offer_type", "price", "currency", "status", "availability_confirmed_at", "created_at")
     list_filter = ("status", "offer_type", "currency", "billing_period", "created_at")
     search_fields = ("headline", "property__title", "lister__username", "lister__email")
@@ -143,21 +143,21 @@ class ListingAdmin(admin.ModelAdmin):
 
 
 @admin.register(ListingAvailabilityConfirmation)
-class ListingAvailabilityConfirmationAdmin(admin.ModelAdmin):
+class ListingAvailabilityConfirmationAdmin(ModelAdmin):
     list_display = ("listing", "confirmed_by", "is_available", "confirmed_at")
     list_filter = ("is_available", "confirmed_at")
     search_fields = ("listing__headline", "confirmed_by__username")
     readonly_fields = ("listing", "confirmed_by", "is_available", "note", "confirmed_at")
 
 @admin.register(ListingCharge)
-class ListingChargeAdmin(admin.ModelAdmin):
+class ListingChargeAdmin(ModelAdmin):
     list_display = ("listing", "charge_type", "amount", "currency", "payer", "frequency", "is_required")
     list_filter = ("charge_type", "payer", "frequency", "is_required", "currency")
     search_fields = ("listing__headline", "listing__property__title", "description")
     readonly_fields = ("created_by", "created_at", "updated_at")
 
 @admin.register(PractitionerLicense)
-class PractitionerLicenseAdmin(admin.ModelAdmin):
+class PractitionerLicenseAdmin(ModelAdmin):
     list_display = ("profile", "license_number", "license_type", "status", "valid_until", "source_checked_at", "reviewed_by")
     list_filter = ("status", "license_type", "valid_until")
     search_fields = ("profile__username", "profile__email", "license_number")
