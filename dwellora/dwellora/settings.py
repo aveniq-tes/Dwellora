@@ -6,6 +6,7 @@ be supplied through environment variables.
 """
 from pathlib import Path
 from decouple import Csv, config
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -28,6 +29,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "django_filters",
     "content",
+    "admin_security",
     "accounts",
     "apartments",
     "booking",
@@ -49,6 +51,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "admin_security.middleware.AdminMFARequiredMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -105,6 +108,11 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+ADMIN_URL = config("DJANGO_ADMIN_URL", default="operations-console").strip("/")
+if not ADMIN_URL or "/" in ADMIN_URL or ADMIN_URL.lower() == "admin":
+    raise ImproperlyConfigured("DJANGO_ADMIN_URL must be one non-empty path segment other than admin.")
+ADMIN_URL += "/"
 
 CORS_ALLOWED_ORIGINS = config("CORS_ALLOWED_ORIGINS", default="", cast=Csv())
 CSRF_TRUSTED_ORIGINS = config("CSRF_TRUSTED_ORIGINS", default="", cast=Csv())
