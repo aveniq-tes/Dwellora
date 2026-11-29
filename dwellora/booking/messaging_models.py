@@ -117,6 +117,7 @@ class ReservationNotification(models.Model):
         RESERVATION_CANCELLED = "reservation_cancelled", "Reservation cancelled"
         RESERVATION_REJECTED = "reservation_rejected", "Reservation rejected"
         RESERVATION_EXPIRED = "reservation_expired", "Reservation hold expired"
+        RESERVATION_COMPLETED = "reservation_completed", "Reservation stay completed"
 
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL,

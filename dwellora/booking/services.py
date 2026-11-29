@@ -311,6 +311,60 @@ def reject_reservation(*, reservation_id, actor, note=""):
     return reservation
 
 
+def complete_past_reservations(as_of_date=None):
+    """Complete confirmed stays whose checkout date has arrived.
+
+    Each reservation is locked and transitioned with its immutable history
+    event and recipient-scoped notifications in one transaction.
+    """
+    as_of_date = as_of_date or timezone.localdate()
+    reservation_ids = list(
+        Reservation.objects.filter(
+            status=Reservation.Status.CONFIRMED,
+            end_date__lte=as_of_date,
+        ).values_list("pk", flat=True)
+    )
+    completed = 0
+    for reservation_id in reservation_ids:
+        with transaction.atomic():
+            reservation = (
+                Reservation.objects.select_for_update()
+                .select_related("customer", "listing__authorization", "listing__lister")
+                .filter(
+                    pk=reservation_id,
+                    status=Reservation.Status.CONFIRMED,
+                    end_date__lte=as_of_date,
+                )
+                .first()
+            )
+            if reservation is None:
+                continue
+            reservation.status = Reservation.Status.COMPLETED
+            reservation.save(update_fields=["status", "updated_at"])
+            status_event = ReservationStatusEvent.objects.create(
+                reservation=reservation,
+                event_type=ReservationStatusEvent.EventType.COMPLETED,
+                from_status=Reservation.Status.CONFIRMED,
+                to_status=Reservation.Status.COMPLETED,
+                actor=None,
+                note="The reservation stay period has ended.",
+            )
+            _notify_status_event(
+                reservation,
+                status_event,
+                reservation.customer,
+                "reservation_completed",
+            )
+            _notify_status_event(
+                reservation,
+                status_event,
+                _current_listing_contact(reservation.listing),
+                "reservation_completed",
+            )
+            completed += 1
+    return completed
+
+
 def expire_reservation_holds(now=None):
     """Mark elapsed holds expired and record each transition atomically."""
     now = now or timezone.now()

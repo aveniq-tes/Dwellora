@@ -6,7 +6,7 @@ type Notification = {
   event_type:string;
   title:string;
   reservation_id:number;
-  message_id:number;
+  message_id:number|null;
   sender_username:string;
   message_preview:string;
   created_at:string;
@@ -80,7 +80,7 @@ export default function NotificationInbox({onOpenReservation}:{onOpenReservation
     {open&&<section className="notification-popover" aria-label="Notification inbox">
       <header><div><p className="eyebrow">YOUR INBOX</p><h2>Notifications</h2></div><button type="button" className="notification-refresh" onClick={load} disabled={loading}>Refresh</button></header>
       {error&&<p className="notification-error" role="alert">{error}</p>}
-      {loading&&items.length===0?<p className="notification-empty">Loading your inbox…</p>:items.length===0?<div className="notification-empty"><strong>You’re all caught up</strong><p>New reservation messages will appear here.</p></div>:<div className="notification-list">
+      {loading&&items.length===0?<p className="notification-empty">Loading your inbox…</p>:items.length===0?<div className="notification-empty"><strong>You’re all caught up</strong><p>Reservation updates and messages will appear here.</p></div>:<div className="notification-list">
         {items.map(item=><button type="button" key={item.id} className={`notification-item ${item.read_at?'':'unread'}`} onClick={()=>openNotification(item)} disabled={busyId===item.id}>
           <span className="notification-avatar" aria-hidden="true">{item.sender_username.slice(0,1).toUpperCase()}</span>
           <span className="notification-copy"><strong>{item.title}</strong><span>{item.event_type==='message_received'?`${item.sender_username}: ${item.message_preview}`:item.message_preview}</span><small>Reservation #{item.reservation_id} · {new Date(item.created_at).toLocaleString()}</small></span>

@@ -39,6 +39,7 @@ class ReservationNotificationSerializer(serializers.ModelSerializer):
             ReservationNotification.EventType.RESERVATION_CANCELLED: "Reservation cancelled",
             ReservationNotification.EventType.RESERVATION_REJECTED: "Reservation request declined",
             ReservationNotification.EventType.RESERVATION_EXPIRED: "Reservation hold expired",
+            ReservationNotification.EventType.RESERVATION_COMPLETED: "Reservation stay completed",
         }
         return titles.get(obj.event_type, "Reservation update")
 
