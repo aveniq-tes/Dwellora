@@ -8,6 +8,16 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.AddConstraint(
+            model_name="reservationnotification",
+            constraint=models.CheckConstraint(
+                condition=(
+                    models.Q(message__isnull=False, status_event__isnull=True)
+                    | models.Q(message__isnull=True, status_event__isnull=False)
+                ),
+                name="reservation_notification_one_source",
+            ),
+        ),
         migrations.RemoveConstraint(
             model_name="reservationnotification",
             name="unique_reservation_message_notification",
