@@ -5,6 +5,7 @@ on:
     branches:
       - master
       - "stabilization/**"
+      - "feat/reservation-messaging"
   pull_request:
     branches:
       - master
