@@ -30,6 +30,6 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="reservationblock",
-            constraint=models.CheckConstraint(condition=models.Q(("end_date__gt", models.F("start_date"))), name="reservation_block_end_after_start"),
+            constraint=models.CheckConstraint(condition=models.Q(("end_date__gt", models.F("start_date"))), name="res_block_end_after_start"),
         ),
     ]
