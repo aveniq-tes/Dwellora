@@ -5,7 +5,10 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.utils import timezone
 
+from django.contrib.auth.models import Group
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
+
+from accounts.models import Profile
 
 from .models import AnnouncementBanner, FAQ, NavigationItem, NavigationMenu, Page, PageRevision
 
@@ -78,7 +81,7 @@ class ContentManagementTests(TestCase):
 
 
     def test_cms_models_are_registered_with_unfold_admin(self):
-        for model in (Page, PageRevision, NavigationMenu, NavigationItem, AnnouncementBanner, FAQ):
+        for model in (Page, PageRevision, NavigationMenu, NavigationItem, AnnouncementBanner, FAQ, Profile, Group):
             self.assertIn(model, admin.site._registry)
             self.assertIsInstance(admin.site._registry[model], UnfoldModelAdmin)
 
