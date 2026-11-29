@@ -198,8 +198,10 @@ class Reservation(models.Model):
 
     def clean(self):
         super().clean()
-        if self.end_date <= self.start_date:
+        if self.start_date and self.end_date and self.end_date <= self.start_date:
             raise ValidationError({"end_date": "End date must be after start date."})
+        if self.listing_id and self.listing.offer_type == "sale":
+            raise ValidationError({"listing": "A sale listing cannot receive accommodation reservations."})
         if self.status == self.Status.HELD and not self.expires_at:
             raise ValidationError({"expires_at": "A temporary hold must have an expiry time."})
 
