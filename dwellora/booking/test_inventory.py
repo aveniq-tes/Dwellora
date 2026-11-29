@@ -555,3 +555,31 @@ class ReservationCompletionLifecycleTests(InventoryModelFixture):
         held.refresh_from_db()
         self.assertEqual(held.status, Reservation.Status.HELD)
         self.assertEqual(confirmed.status_events.filter(event_type=ReservationStatusEvent.EventType.COMPLETED).count(), 1)
+
+
+    def test_completion_command_dry_run_and_execution(self):
+        from io import StringIO
+        from django.core.management import call_command
+
+        reservation = self.make_reservation(
+            status=Reservation.Status.CONFIRMED,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        reservation.save()
+        dry_output = StringIO()
+        call_command(
+            "complete_past_reservations",
+            as_of="2027-02-12",
+            dry_run=True,
+            stdout=dry_output,
+        )
+        reservation.refresh_from_db()
+        self.assertEqual(reservation.status, Reservation.Status.CONFIRMED)
+        self.assertIn("1 confirmed reservation", dry_output.getvalue())
+
+        output = StringIO()
+        call_command("complete_past_reservations", as_of="2027-02-12", stdout=output)
+        reservation.refresh_from_db()
+        self.assertEqual(reservation.status, Reservation.Status.COMPLETED)
+        self.assertIn("Completed 1 reservation", output.getvalue())
