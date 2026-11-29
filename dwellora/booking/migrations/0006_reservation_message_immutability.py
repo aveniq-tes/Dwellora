@@ -32,7 +32,7 @@ def install_immutability_triggers(apps, schema_editor):
     elif vendor == "sqlite":
         schema_editor.execute(
             f"""
-            CREATE TRIGGER {trigger}_update
+            CREATE TRIGGER {schema_editor.quote_name(TRIGGER_NAME + "_update")}
             BEFORE UPDATE ON {table}
             BEGIN
                 SELECT RAISE(ABORT, 'Reservation messages are append-only.');
@@ -41,7 +41,7 @@ def install_immutability_triggers(apps, schema_editor):
         )
         schema_editor.execute(
             f"""
-            CREATE TRIGGER {trigger}_delete
+            CREATE TRIGGER {schema_editor.quote_name(TRIGGER_NAME + "_delete")}
             BEFORE DELETE ON {table}
             BEGIN
                 SELECT RAISE(ABORT, 'Reservation messages are append-only.');
@@ -57,8 +57,8 @@ def remove_immutability_triggers(apps, schema_editor):
         schema_editor.execute(f"DROP TRIGGER IF EXISTS {trigger} ON booking_reservation_message;")
         schema_editor.execute("DROP FUNCTION IF EXISTS booking_reject_reservation_message_mutation();")
     elif vendor == "sqlite":
-        schema_editor.execute(f"DROP TRIGGER IF EXISTS {trigger}_update;")
-        schema_editor.execute(f"DROP TRIGGER IF EXISTS {trigger}_delete;")
+        schema_editor.execute(f"DROP TRIGGER IF EXISTS {schema_editor.quote_name(TRIGGER_NAME + "_update")};")
+        schema_editor.execute(f"DROP TRIGGER IF EXISTS {schema_editor.quote_name(TRIGGER_NAME + "_delete")};")
 
 
 class Migration(migrations.Migration):
