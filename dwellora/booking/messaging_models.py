@@ -112,6 +112,11 @@ class ReservationNotification(models.Model):
 
     class EventType(models.TextChoices):
         MESSAGE_RECEIVED = "message_received", "New reservation message"
+        RESERVATION_CREATED = "reservation_created", "New reservation request"
+        RESERVATION_CONFIRMED = "reservation_confirmed", "Reservation confirmed"
+        RESERVATION_CANCELLED = "reservation_cancelled", "Reservation cancelled"
+        RESERVATION_REJECTED = "reservation_rejected", "Reservation rejected"
+        RESERVATION_EXPIRED = "reservation_expired", "Reservation hold expired"
 
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -127,6 +132,15 @@ class ReservationNotification(models.Model):
         ReservationMessage,
         on_delete=models.CASCADE,
         related_name="notifications",
+        null=True,
+        blank=True,
+    )
+    status_event = models.ForeignKey(
+        "booking.ReservationStatusEvent",
+        on_delete=models.CASCADE,
+        related_name="notifications",
+        null=True,
+        blank=True,
     )
     event_type = models.CharField(
         max_length=32,
@@ -142,7 +156,13 @@ class ReservationNotification(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["recipient", "message", "event_type"],
+                condition=models.Q(message__isnull=False),
                 name="unique_reservation_message_notification",
+            ),
+            models.UniqueConstraint(
+                fields=["recipient", "status_event"],
+                condition=models.Q(status_event__isnull=False),
+                name="unique_reservation_status_notification",
             ),
         ]
         indexes = [
@@ -154,18 +174,16 @@ class ReservationNotification(models.Model):
 
     def clean(self):
         super().clean()
-        if (
-            self.message_id
-            and self.reservation_id
-            and self.message.reservation_id != self.reservation_id
-        ):
-            raise ValidationError({
-                "message": "The notification message must belong to its reservation."
-            })
+        if bool(self.message_id) == bool(self.status_event_id):
+            raise ValidationError("A notification must reference exactly one message or status event.")
+        if self.message_id and self.reservation_id and self.message.reservation_id != self.reservation_id:
+            raise ValidationError({"message": "The notification message must belong to its reservation."})
+        if self.status_event_id and self.reservation_id and self.status_event.reservation_id != self.reservation_id:
+            raise ValidationError({"status_event": "The status event must belong to its reservation."})
         if self.message_id and self.recipient_id == self.message.sender_id:
-            raise ValidationError({
-                "recipient": "A sender cannot receive a notification for their own message."
-            })
+            raise ValidationError({"recipient": "A sender cannot receive a notification for their own message."})
+        if self.status_event_id and self.recipient_id == self.status_event.actor_id:
+            raise ValidationError({"recipient": "An actor cannot receive a notification for their own status change."})
 
     def save(self, *args, **kwargs):
         self.full_clean()
