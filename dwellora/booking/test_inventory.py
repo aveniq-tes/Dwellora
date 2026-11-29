@@ -395,6 +395,10 @@ class ReservationServiceTests(InventoryModelFixture):
 
 
 class ReservationStatusHistoryTests(InventoryModelFixture):
+    def setUp(self):
+        super().setUp()
+        Listing.objects.filter(pk=self.listing.pk).update(status=Listing.Status.PUBLISHED)
+
     def test_temporary_hold_records_creation_event(self):
         from .services import create_temporary_hold
 
