@@ -74,7 +74,7 @@ export default function NotificationInbox({onOpenReservation}:{onOpenReservation
 
   return <div className="notification-inbox">
     <button type="button" className="notification-bell" aria-label={`Notifications, ${unread} unread`} aria-expanded={open} onClick={()=>setOpen(value=>!value)}>
-      <span aria-hidden="true">♧</span>{unread>0&&<b>{unread>99?'99+':unread}</b>}
+      <span aria-hidden="true">🔔</span>{unread>0&&<b>{unread>99?'99+':unread}</b>}
     </button>
     {open&&<section className="notification-popover" aria-label="Notification inbox">
       <header><div><p className="eyebrow">YOUR INBOX</p><h2>Notifications</h2></div><button type="button" className="notification-refresh" onClick={load} disabled={loading}>Refresh</button></header>
