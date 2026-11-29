@@ -57,8 +57,10 @@ def remove_immutability_triggers(apps, schema_editor):
         schema_editor.execute(f"DROP TRIGGER IF EXISTS {trigger} ON booking_reservation_message;")
         schema_editor.execute("DROP FUNCTION IF EXISTS booking_reject_reservation_message_mutation();")
     elif vendor == "sqlite":
-        schema_editor.execute(f"DROP TRIGGER IF EXISTS {schema_editor.quote_name(TRIGGER_NAME + "_update")};")
-        schema_editor.execute(f"DROP TRIGGER IF EXISTS {schema_editor.quote_name(TRIGGER_NAME + "_delete")};")
+        update_trigger = schema_editor.quote_name(f"{TRIGGER_NAME}_update")
+        delete_trigger = schema_editor.quote_name(f"{TRIGGER_NAME}_delete")
+        schema_editor.execute(f"DROP TRIGGER IF EXISTS {update_trigger};")
+        schema_editor.execute(f"DROP TRIGGER IF EXISTS {delete_trigger};")
 
 
 class Migration(migrations.Migration):
