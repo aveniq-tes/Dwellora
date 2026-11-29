@@ -13,3 +13,12 @@ class HostelBooking(models.Model):
             f'{self.hostel.unit_name} - '
             f'{self.start_date:%Y-%m-%d} to {self.end_date:%Y-%m-%d}'
         )
+
+# Unified inventory and reservation domain. Kept separate to preserve the
+# legacy HostelBooking model and its existing API during migration.
+from .inventory_models import (  # noqa: E402,F401
+    AccommodationType,
+    BookableResource,
+    Reservation,
+    ReservationAllocation,
+)
