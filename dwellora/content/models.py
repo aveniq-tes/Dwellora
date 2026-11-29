@@ -95,10 +95,13 @@ class PageRevision(models.Model):
     page = models.ForeignKey(Page, on_delete=models.PROTECT, related_name="revisions")
     revision_number = models.PositiveIntegerField()
     title = models.CharField(max_length=180)
+    slug = models.SlugField(max_length=200)
     summary = models.CharField(max_length=320, blank=True)
     body = models.TextField()
     meta_title = models.CharField(max_length=180, blank=True)
     meta_description = models.CharField(max_length=320, blank=True)
+    canonical_url = models.URLField(blank=True)
+    featured_image_url = models.URLField(blank=True)
     saved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
