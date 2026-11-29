@@ -4,9 +4,13 @@ from rest_framework.test import APIRequestFactory, force_authenticate
 from django.test import TestCase
 
 from accounts.models import Profile
-from .inventory_models import Reservation
+from .inventory_models import AccommodationType, BookableResource, Reservation
 from .inventory_views import (
     ManagedListingReservationListView,
+    ManagedAccommodationTypeListCreateView,
+    ManagedResourceListCreateView,
+    ReservationRejectView,
+    ReservationStatusHistoryView,
     MyReservationDetailView,
     MyReservationListView,
     PublicListingInventoryView,
@@ -156,3 +160,122 @@ class ReservationAPITests(InventoryModelFixture):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data[0]["name"], "Standard room")
         self.assertEqual(response.data[0]["resources"][0]["code"], "ROOM-101")
+
+
+class InventoryManagementAPITests(InventoryModelFixture):
+    def setUp(self):
+        super().setUp()
+        from property.listing_models import Listing
+
+        Listing.objects.filter(pk=self.listing.pk).update(status=Listing.Status.PUBLISHED)
+        self.other_user = Profile.objects.create_user(
+            username="inventory_unrelated_user",
+            password="A-strong-password-948!",
+            bio="Unrelated",
+        )
+        self.factory = APIRequestFactory()
+
+    def test_listing_lister_can_create_accommodation_type(self):
+        request = self.factory.post(
+            f"/api/booking/listings/{self.listing.pk}/inventory/manage/",
+            {
+                "name": "Deluxe suite",
+                "description": "Large room with ensuite",
+                "pricing_unit": "night",
+                "base_price": "700.00",
+                "currency": "GHS",
+                "is_active": True,
+            },
+            format="json",
+        )
+        force_authenticate(request, user=self.lister)
+        response = ManagedAccommodationTypeListCreateView.as_view()(
+            request, listing_pk=self.listing.pk
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(
+            AccommodationType.objects.filter(listing=self.listing, name="Deluxe suite").exists()
+        )
+
+    def test_unrelated_user_cannot_create_accommodation_inventory(self):
+        request = self.factory.post(
+            f"/api/booking/listings/{self.listing.pk}/inventory/manage/",
+            {"name": "Unauthorised", "base_price": "1.00"},
+            format="json",
+        )
+        force_authenticate(request, user=self.other_user)
+        response = ManagedAccommodationTypeListCreateView.as_view()(
+            request, listing_pk=self.listing.pk
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(
+            AccommodationType.objects.filter(listing=self.listing, name="Unauthorised").exists()
+        )
+
+    def test_manager_can_add_a_resource_to_their_accommodation_type(self):
+        request = self.factory.post(
+            f"/api/booking/listings/{self.listing.pk}/inventory/types/{self.accommodation_type.pk}/resources/",
+            {
+                "code": "ROOM-102",
+                "name": "Second standard room",
+                "resource_kind": "room",
+                "inventory_mode": "exclusive",
+                "capacity": 1,
+                "is_active": True,
+            },
+            format="json",
+        )
+        force_authenticate(request, user=self.lister)
+        response = ManagedResourceListCreateView.as_view()(
+            request,
+            listing_pk=self.listing.pk,
+            type_pk=self.accommodation_type.pk,
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(
+            BookableResource.objects.filter(
+                accommodation_type=self.accommodation_type,
+                code="ROOM-102",
+            ).exists()
+        )
+
+    def test_manager_can_reject_a_temporary_hold_and_history_is_recorded(self):
+        from .services import create_temporary_hold
+
+        hold = create_temporary_hold(
+            customer=self.customer,
+            resource_id=self.resource.pk,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        request = self.factory.post(
+            f"/api/booking/reservations/{hold.pk}/reject/",
+            {"note": "Dates are no longer available."},
+            format="json",
+        )
+        force_authenticate(request, user=self.lister)
+        response = ReservationRejectView.as_view()(request, pk=hold.pk)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], Reservation.Status.REJECTED)
+        self.assertEqual(hold.status_events.count(), 2)
+
+    def test_customer_can_read_own_reservation_history_but_other_users_cannot(self):
+        from .services import create_temporary_hold
+
+        hold = create_temporary_hold(
+            customer=self.customer,
+            resource_id=self.resource.pk,
+            start_date=date(2027, 2, 10),
+            end_date=date(2027, 2, 12),
+        )
+        request = self.factory.get(f"/api/booking/reservations/{hold.pk}/history/")
+        force_authenticate(request, user=self.customer)
+        allowed = ReservationStatusHistoryView.as_view()(request, pk=hold.pk)
+        self.assertEqual(allowed.status_code, 200)
+        self.assertEqual(len(allowed.data), 1)
+        self.assertEqual(allowed.data[0]["to_status"], Reservation.Status.HELD)
+
+        request = self.factory.get(f"/api/booking/reservations/{hold.pk}/history/")
+        force_authenticate(request, user=self.other_user)
+        denied = ReservationStatusHistoryView.as_view()(request, pk=hold.pk)
+        self.assertEqual(denied.status_code, 403)
