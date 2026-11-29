@@ -95,7 +95,9 @@ class ContentManagementTests(TestCase):
             starts_at=timezone.now() - timedelta(minutes=1),
             is_active=True,
         )
-        context = dashboard_callback(RequestFactory().get("/admin/"), {})
+        request = RequestFactory().get("/admin/")
+        request.user = type("AdminUser", (), {"has_perm": lambda self, permission: True})()
+        context = dashboard_callback(request, {})
         dashboard = context["dwellora_dashboard"]
         self.assertEqual(dashboard["published_pages"], 1)
         self.assertEqual(dashboard["draft_pages"], 1)
