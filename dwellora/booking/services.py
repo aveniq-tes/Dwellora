@@ -28,8 +28,10 @@ def can_manage_listing(actor, listing):
     """Return whether an account has current authority to manage this listing."""
     if not getattr(actor, "is_authenticated", False):
         return False
-    if getattr(actor, "is_staff", False) or listing.lister_id == actor.pk:
+    if getattr(actor, "is_staff", False):
         return True
+    if listing.lister_id == actor.pk:
+        return listing.has_current_authority()
     authorization = listing.authorization
     return bool(
         authorization
@@ -176,6 +178,13 @@ def confirm_reservation(*, reservation_id, actor=None):
         raise ValidationError("This temporary hold has expired.")
     if reservation.listing.status != "published":
         raise ValidationError("The listing is no longer published.")
+    if (
+        not reservation.listing.has_current_authority()
+        or not reservation.listing.costs_disclosed
+        or reservation.listing.availability_freshness() != "fresh"
+        or (reservation.listing.expires_at and reservation.listing.expires_at <= now)
+    ):
+        raise ValidationError("The listing is no longer eligible for reservation confirmation.")
 
     allocations = list(
         reservation.allocations.select_related("resource").order_by("resource_id")
