@@ -7,6 +7,7 @@ on:
       - "stabilization/**"
       - "feat/reservation-messaging"
       - "feat/reservation-*"
+      - "feat/cms-*"
   pull_request:
     branches:
       - master
@@ -41,8 +42,10 @@ jobs:
         run: python -m compileall -q .
       - name: Run Django system checks
         run: python manage.py check
-      - name: Run account and property tests
-        run: python manage.py test accounts.tests property.tests booking services.tests property.feedback_tests property.interaction_tests property.report_tests property.listing_tests property.schema_audit_tests feedback.tests --verbosity 2
+      - name: Check migration state
+        run: python manage.py makemigrations --check --dry-run
+      - name: Run backend tests
+        run: python manage.py test accounts.tests property.tests booking services.tests property.feedback_tests property.interaction_tests property.report_tests property.listing_tests property.schema_audit_tests feedback.tests content.tests --verbosity 2
 
   frontend:
     name: React and TypeScript build

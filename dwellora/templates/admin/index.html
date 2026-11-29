@@ -1,0 +1,71 @@
+{% extends "admin/base.html" %}
+{% load i18n unfold %}
+
+{% block content %}
+<div class="mb-8 flex flex-col gap-2">
+    <h1 class="text-2xl font-semibold tracking-tight text-font-important-light dark:text-font-important-dark">{% trans "Dwellora operations" %}</h1>
+    <p class="text-sm text-font-subtle-light dark:text-font-subtle-dark">{% trans "Manage marketplace content and monitor reservation activity." %}</p>
+</div>
+
+<div class="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    {% if dwellora_dashboard.can_view_pages %}
+        <a href="{% url 'admin:content_page_changelist' %}?status__exact=published" class="rounded-default bg-white p-5 shadow-xs ring-1 ring-base-200 transition hover:ring-primary-500 dark:bg-base-900 dark:ring-base-800">
+            <p class="text-sm text-font-subtle-light dark:text-font-subtle-dark">{% trans "Published pages" %}</p>
+            <p class="mt-2 text-3xl font-semibold text-font-important-light dark:text-font-important-dark">{{ dwellora_dashboard.published_pages }}</p>
+        </a>
+        <a href="{% url 'admin:content_page_changelist' %}?status__exact=draft" class="rounded-default bg-white p-5 shadow-xs ring-1 ring-base-200 transition hover:ring-primary-500 dark:bg-base-900 dark:ring-base-800">
+            <p class="text-sm text-font-subtle-light dark:text-font-subtle-dark">{% trans "Draft pages" %}</p>
+            <p class="mt-2 text-3xl font-semibold text-font-important-light dark:text-font-important-dark">{{ dwellora_dashboard.draft_pages }}</p>
+        </a>
+    {% endif %}
+    {% if "active_announcements" in dwellora_dashboard %}
+        <a href="{% url 'admin:content_announcementbanner_changelist' %}" class="rounded-default bg-white p-5 shadow-xs ring-1 ring-base-200 transition hover:ring-primary-500 dark:bg-base-900 dark:ring-base-800">
+            <p class="text-sm text-font-subtle-light dark:text-font-subtle-dark">{% trans "Live announcements" %}</p>
+            <p class="mt-2 text-3xl font-semibold text-font-important-light dark:text-font-important-dark">{{ dwellora_dashboard.active_announcements }}</p>
+        </a>
+    {% endif %}
+    {% if "open_reservations" in dwellora_dashboard %}
+        <a href="{% url 'admin:booking_reservation_changelist' %}?status__in=requested%2Cheld" class="rounded-default bg-white p-5 shadow-xs ring-1 ring-base-200 transition hover:ring-primary-500 dark:bg-base-900 dark:ring-base-800">
+            <p class="text-sm text-font-subtle-light dark:text-font-subtle-dark">{% trans "Open reservations" %}</p>
+            <p class="mt-2 text-3xl font-semibold text-font-important-light dark:text-font-important-dark">{{ dwellora_dashboard.open_reservations }}</p>
+        </a>
+    {% endif %}
+</div>
+
+{% if dwellora_dashboard.can_view_pages %}
+<div class="mb-8 rounded-default bg-white p-5 shadow-xs ring-1 ring-base-200 dark:bg-base-900 dark:ring-base-800">
+    <div class="mb-4 flex items-center justify-between gap-4">
+        <div>
+            <h2 class="text-base font-semibold text-font-important-light dark:text-font-important-dark">{% trans "Recently edited pages" %}</h2>
+            <p class="mt-1 text-sm text-font-subtle-light dark:text-font-subtle-dark">{% trans "Latest content changes across the CMS." %}</p>
+        </div>
+        <a href="{% url 'admin:content_page_add' %}" class="rounded-default bg-primary-600 px-3 py-2 text-sm font-medium text-white hover:bg-primary-700">{% trans "Create page" %}</a>
+    </div>
+    {% if dwellora_dashboard.recent_pages %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead><tr class="border-b border-base-200 text-left text-font-subtle-light dark:border-base-800 dark:text-font-subtle-dark"><th class="py-3 pr-4">{% trans "Page" %}</th><th class="py-3 pr-4">{% trans "Status" %}</th><th class="py-3 pr-4">{% trans "Updated" %}</th><th class="py-3">{% trans "Author" %}</th></tr></thead>
+                <tbody>
+                {% for page in dwellora_dashboard.recent_pages %}
+                    <tr class="border-b border-base-100 last:border-0 dark:border-base-800">
+                        <td class="py-3 pr-4"><a class="font-medium text-primary-600 hover:text-primary-700" href="{% url 'admin:content_page_change' page.pk %}">{{ page.title }}</a></td>
+                        <td class="py-3 pr-4">{{ page.get_status_display }}</td>
+                        <td class="py-3 pr-4">{{ page.updated_at|date:"M j, Y H:i" }}</td>
+                        <td class="py-3">{{ page.author|default:"—" }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="py-6 text-sm text-font-subtle-light dark:text-font-subtle-dark">{% trans "No pages yet. Create your first page to start building the Dwellora content library." %}</p>
+    {% endif %}
+</div>
+{% endif %}
+
+{% if app_list %}
+    <div class="mt-8">
+        {% include "admin/app_list.html" with app_list=app_list show_changelinks=True %}
+    </div>
+{% endif %}
+{% endblock %}

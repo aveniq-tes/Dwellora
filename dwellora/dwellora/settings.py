@@ -14,6 +14,9 @@ DEBUG = config("DJANGO_DEBUG", default=False, cast=bool)
 ALLOWED_HOSTS = config("DJANGO_ALLOWED_HOSTS", default="localhost,127.0.0.1", cast=Csv())
 
 INSTALLED_APPS = [
+    "unfold",
+    "unfold.contrib.forms",
+    "unfold.contrib.inlines",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -24,6 +27,7 @@ INSTALLED_APPS = [
     "rest_framework_simplejwt",
     "corsheaders",
     "django_filters",
+    "content",
     "accounts",
     "apartments",
     "booking",
@@ -128,3 +132,59 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = config("CSRF_COOKIE_SECURE", default=True, cast=bool)
     SECURE_SSL_REDIRECT = config("SECURE_SSL_REDIRECT", default=False, cast=bool)
     SECURE_HSTS_SECONDS = config("SECURE_HSTS_SECONDS", default=0, cast=int)
+
+
+UNFOLD = {
+    "SITE_TITLE": "Dwellora Admin",
+    "SITE_HEADER": "Dwellora",
+    "SITE_SUBHEADER": "Marketplace operations",
+    "SITE_SYMBOL": "home_work",
+    "SITE_URL": "/",
+    "DASHBOARD_CALLBACK": "content.dashboard.dashboard_callback",
+    "SHOW_HISTORY": True,
+    "SHOW_VIEW_ON_SITE": False,
+    "SIDEBAR": {
+        "show_search": True,
+        "show_all_applications": False,
+        "navigation": [
+            {
+                "title": "Workspace",
+                "separator": True,
+                "collapsible": False,
+                "items": [
+                    {"title": "Dashboard", "icon": "dashboard", "link": "/admin/"},
+                ],
+            },
+            {
+                "title": "Content management",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Pages", "icon": "article", "link": "/admin/content/page/", "permission": "content.admin.can_view_pages"},
+                    {"title": "Navigation menus", "icon": "menu", "link": "/admin/content/navigationmenu/", "permission": "content.admin.can_view_menus"},
+                    {"title": "Announcements", "icon": "campaign", "link": "/admin/content/announcementbanner/", "permission": "content.admin.can_view_announcements"},
+                    {"title": "FAQs", "icon": "quiz", "link": "/admin/content/faq/", "permission": "content.admin.can_view_faqs"},
+                ],
+            },
+            {
+                "title": "Marketplace",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Listings", "icon": "real_estate_agent", "link": "/admin/property/listing/", "permission": "content.admin.can_view_listings"},
+                    {"title": "Reservations", "icon": "calendar_month", "link": "/admin/booking/reservation/", "permission": "content.admin.can_view_reservations"},
+                    {"title": "Ownership claims", "icon": "verified_user", "link": "/admin/property/propertyownership/", "permission": "content.admin.can_view_ownership_claims"},
+                ],
+            },
+            {
+                "title": "Accounts",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Profiles", "icon": "group", "link": "/admin/accounts/profile/", "permission": "content.admin.can_view_profiles"},
+                    {"title": "Groups", "icon": "groups", "link": "/admin/auth/group/", "permission": "content.admin.can_view_groups"},
+                ],
+            },
+        ],
+    },
+}
