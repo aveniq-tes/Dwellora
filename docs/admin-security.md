@@ -5,7 +5,7 @@ Dwellora's Django/Unfold admin is an internal operations interface, not a public
 ## Access model
 
 - The conventional `/admin/` route deliberately returns 404.
-- Configure `DJANGO_ADMIN_URL` as a single, long, unguessable path segment. Do not use the example value in production.
+- Configure `DJANGO_ADMIN_URL` as a single, long, unguessable path segment. Production startup rejects a missing, short, or placeholder value; do not use the example value in production.
 - Only active staff accounts can access the admin.
 - Every staff account must enrol an authenticator-app TOTP factor before entering the admin.
 - A successful second-factor check authorises the admin session for 15 minutes, after which another code is required.
