@@ -21,7 +21,7 @@ class ProfileChangeForm(UnfoldUserChangeForm):
 class ProfileCreationForm(UnfoldUserCreationForm):
     class Meta(UnfoldUserCreationForm.Meta):
         model = Profile
-        fields = ("username",)
+        fields = ("username", "bio")
 
 
 admin.site.unregister(Group)
