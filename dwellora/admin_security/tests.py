@@ -32,7 +32,7 @@ class AdminAccessSecurityTests(TestCase):
         self.assertRedirects(response, reverse("admin-mfa-setup"))
 
     def test_non_staff_user_cannot_open_admin_or_mfa_setup(self):
-        user = Profile.objects.create_user(username="ordinary-user", password="test-password")
+        user = Profile.objects.create_user(username="ordinary-user", password="test-password", bio="Regular user")
         self.client.force_login(user)
         response = self.client.get(self.admin_root)
         self.assertEqual(response.status_code, 404)
