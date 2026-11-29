@@ -237,12 +237,22 @@ class ReservationConversationReadReceiptTests(InventoryModelFixture):
         self.assertEqual(guest_receipt.data["read_through_message_id"], provider_message.pk)
         self.assertEqual(guest_receipt.data["unread_count"], 0)
 
-        # The guest's read action must not change the provider's independent cursor.
+        # The provider can see that the guest has read through the provider reply.
         provider_page = self.message_page(self.lister)
         self.assertEqual(provider_page.data["unread_count"], 1)
+        self.assertEqual(
+            provider_page.data["counterparty_read_through_message_id"],
+            provider_message.pk,
+        )
         provider_receipt = self.mark_read(self.lister)
         self.assertEqual(provider_receipt.data["read_through_message_id"], provider_message.pk)
         self.assertEqual(provider_receipt.data["unread_count"], 0)
+
+        guest_page_after_provider_read = self.message_page(self.customer)
+        self.assertEqual(
+            guest_page_after_provider_read.data["counterparty_read_through_message_id"],
+            provider_message.pk,
+        )
 
         guest_state = ReservationConversationState.objects.get(
             reservation=self.reservation,
