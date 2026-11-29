@@ -68,6 +68,9 @@ class PageAdmin(ModelAdmin):
             count += 1
         self.message_user(request, f"Archived {count} page(s).")
 
+    def has_delete_permission(self, request, obj=None):
+        return False
+
     def save_model(self, request, obj, form, change):
         if not obj.author_id:
             obj.author = request.user
