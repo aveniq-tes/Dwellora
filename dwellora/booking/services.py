@@ -23,6 +23,20 @@ from .inventory_models import (
 BLOCKING_STATUSES = (Reservation.Status.HELD, Reservation.Status.CONFIRMED)
 
 
+def can_manage_listing(actor, listing):
+    """Return whether an account has current authority to manage this listing."""
+    if not getattr(actor, "is_authenticated", False):
+        return False
+    if getattr(actor, "is_staff", False) or listing.lister_id == actor.pk:
+        return True
+    authorization = listing.authorization
+    return bool(
+        authorization
+        and authorization.lister_id == actor.pk
+        and authorization.is_current()
+    )
+
+
 def calculate_reservation_quote(accommodation_type, start_date, end_date, quantity=1):
     """Calculate a server-side price snapshot using the type's published price."""
     if end_date <= start_date:
@@ -176,9 +190,8 @@ def cancel_reservation(*, reservation_id, actor):
         "listing", "customer"
     ).get(pk=reservation_id)
     is_customer = actor.pk == reservation.customer_id
-    is_lister = actor.pk == reservation.listing.lister_id
-    is_staff = bool(getattr(actor, "is_staff", False))
-    if not (is_customer or is_lister or is_staff):
+    is_listing_manager = can_manage_listing(actor, reservation.listing)
+    if not (is_customer or is_listing_manager):
         raise ValidationError("You are not allowed to cancel this reservation.")
     if reservation.status not in BLOCKING_STATUSES:
         raise ValidationError("Only held or confirmed reservations can be cancelled.")
