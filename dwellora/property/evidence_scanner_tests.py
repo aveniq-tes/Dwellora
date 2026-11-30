@@ -49,3 +49,31 @@ class EvidenceMalwareScanAPITests(TestCase):
         response = self.upload()
         self.assertEqual(response.status_code, 201, response.data)
         scan.assert_not_called()
+
+
+class ClamAVProtocolTests(TestCase):
+    @patch("property.evidence_scanner.socket.create_connection")
+    def test_instream_protocol_transmits_file_chunks_and_accepts_clean_result(self, connect):
+        from property.evidence_scanner import scan_uploaded_file
+        from unittest.mock import MagicMock
+        sock = MagicMock()
+        sock.__enter__.return_value = sock
+        sock.recv.side_effect = [b"stream: OK\\0"]
+        connect.return_value = sock
+        uploaded = SimpleUploadedFile("payload.pdf", b"%PDF-data")
+        self.assertTrue(scan_uploaded_file(uploaded))
+        sent = b"".join(call.args[0] for call in sock.sendall.call_args_list)
+        self.assertIn(b"zINSTREAM\\0", sent)
+        self.assertIn(b"%PDF-data", sent)
+        self.assertTrue(sent.endswith(b"\\0\\0\\0\\0"))
+
+    @patch("property.evidence_scanner.socket.create_connection")
+    def test_infected_protocol_response_raises(self, connect):
+        from property.evidence_scanner import scan_uploaded_file
+        from unittest.mock import MagicMock
+        sock = MagicMock()
+        sock.__enter__.return_value = sock
+        sock.recv.side_effect = [b"stream: Eicar-Test-Signature FOUND\\0"]
+        connect.return_value = sock
+        with self.assertRaises(EvidenceInfectedError):
+            scan_uploaded_file(SimpleUploadedFile("payload.pdf", b"%PDF-data"))
