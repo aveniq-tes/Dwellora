@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 
 from .listing_models import Listing, ListingPhoto
 from .listing_views import public_listing_queryset
-from .media_serializers import ListingPhotoReadSerializer, ListingPhotoUploadSerializer
+from .media_serializers import ListingPhotoReadSerializer, ListingPhotoUploadSerializer\nfrom .upload_throttles import ListingPhotoUploadThrottle
 
 
 MAX_PHOTOS_PER_LISTING = 12
