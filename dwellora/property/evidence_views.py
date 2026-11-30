@@ -6,7 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import EvidenceDocument
-from .evidence_serializers import EvidenceDocumentUploadSerializer, EvidenceDocumentMetadataSerializer
+from .evidence_serializers import EvidenceDocumentUploadSerializer, EvidenceDocumentMetadataSerializer\nfrom .upload_throttles import EvidenceUploadThrottle
 
 
 class EvidenceDocumentListCreate(generics.ListCreateAPIView):
