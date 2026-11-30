@@ -123,3 +123,32 @@ class AdminAccessSecurityTests(TestCase):
         self.assertRedirects(response, self.admin_root)
         device.refresh_from_db()
         self.assertEqual(device.recovery_codes, [])
+
+
+class AdminRouteConfigurationTests(TestCase):
+    def setUp(self):
+        self.staff = Profile.objects.create_superuser(
+            username="axes-admin-test",
+            password="a-strong-test-password",
+            bio="Rate limit test administrator",
+        )
+        self.admin_root = f"/{settings.ADMIN_URL}"
+
+    def test_admin_route_is_not_conventional_and_is_single_segment(self):
+        self.assertNotEqual(settings.ADMIN_URL.strip("/"), "admin")
+        self.assertTrue(settings.ADMIN_URL.endswith("/"))
+        self.assertNotIn("/", settings.ADMIN_URL.strip("/"))
+
+    def test_admin_password_login_is_rate_limited(self):
+        login_url = f"{self.admin_root}login/"
+        for attempt in range(5):
+            response = self.client.post(login_url, {
+                "username": self.staff.username,
+                "password": "wrong-password",
+            })
+        self.assertEqual(response.status_code, 429)
+        locked = self.client.post(login_url, {
+            "username": self.staff.username,
+            "password": "a-strong-test-password",
+        })
+        self.assertEqual(locked.status_code, 429)
