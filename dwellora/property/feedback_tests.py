@@ -356,3 +356,34 @@ class PropertyReviewModerationTests(PropertyFeedbackFixture):
         )
         self.assertEqual(len(public_response.data), 1)
         self.assertEqual(public_response.data[0]['overall_rating'], 5)
+
+
+class PropertyFeedbackThrottleConfigurationTests(TestCase):
+    def test_abuse_sensitive_feedback_endpoints_have_scoped_throttles(self):
+        from .feedback_views import (
+            PropertyReviewCreate,
+            PropertyCommentCreate,
+            PropertyInteractionListCreate,
+            PropertyContentReportListCreate,
+        )
+        expected = {
+            PropertyReviewCreate: "property_review",
+            PropertyCommentCreate: "property_comment",
+            PropertyInteractionListCreate: "property_interaction",
+            PropertyContentReportListCreate: "property_report",
+        }
+        for view_class, scope in expected.items():
+            with self.subTest(view=view_class.__name__):
+                self.assertEqual(view_class.throttle_scope, scope)
+                self.assertIn("rest_framework.throttling.ScopedRateThrottle", [
+                    f"{throttle.__module__}.{throttle.__name__}"
+                    for throttle in view_class.throttle_classes
+                ])
+
+    def test_feedback_rate_limits_are_defined(self):
+        from django.conf import settings
+        rates = settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]
+        self.assertEqual(rates["property_review"], "5/hour")
+        self.assertEqual(rates["property_comment"], "10/hour")
+        self.assertEqual(rates["property_interaction"], "20/hour")
+        self.assertEqual(rates["property_report"], "10/hour")
