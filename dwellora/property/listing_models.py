@@ -28,6 +28,7 @@ class PractitionerLicense(models.Model):
     source_checked_at = models.DateTimeField(null=True, blank=True)
     source_url = models.URLField(max_length=300, default="https://reac.gov.gh/public-registry-search/")
     evidence_reference = models.CharField(max_length=255, blank=True, help_text="Private evidence-storage reference, not a public document URL.")
+    evidence_document = models.ForeignKey("property.EvidenceDocument", on_delete=models.SET_NULL, related_name="practitionerlicense_evidence", null=True, blank=True)
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, related_name="reviewed_practitioner_licenses", null=True, blank=True)
     reviewed_at = models.DateTimeField(null=True, blank=True)
     review_note = models.TextField(max_length=1000, blank=True)
@@ -86,6 +87,7 @@ class PropertyOwnership(models.Model):
     ownership_type = models.CharField(max_length=32, choices=[("individual", "Individual"), ("company_representative", "Company representative")], default="individual")
     evidence_type = models.CharField(max_length=80, blank=True, help_text="Evidence category only; never place sensitive document contents here.")
     evidence_reference = models.CharField(max_length=255, blank=True, help_text="Private storage reference. Do not use a public URL.")
+    evidence_document = models.ForeignKey("property.EvidenceDocument", on_delete=models.SET_NULL, related_name="propertyownership_evidence", null=True, blank=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.CLAIMED)
     submitted_at = models.DateTimeField(auto_now_add=True)
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, related_name="reviewed_ownership_claims", null=True, blank=True)
@@ -145,6 +147,7 @@ class ListingAuthorization(models.Model):
     authority_type = models.CharField(max_length=20, choices=AuthorityType.choices)
     evidence_type = models.CharField(max_length=80, blank=True)
     evidence_reference = models.CharField(max_length=255, blank=True, help_text="Private storage reference only.")
+    evidence_document = models.ForeignKey("property.EvidenceDocument", on_delete=models.SET_NULL, related_name="listingauthorization_evidence", null=True, blank=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.REQUESTED)
     valid_from = models.DateField(null=True, blank=True)
     valid_until = models.DateField(null=True, blank=True)
@@ -448,3 +451,49 @@ class ListingCharge(models.Model):
     def __str__(self):
         amount_label = "Not provided" if self.amount is None else f"{self.currency} {self.amount}"
         return f"{self.listing.headline} · {self.charge_type} · {amount_label}"
+
+
+import uuid
+from pathlib import Path
+from django.db.models.signals import pre_delete
+from django.dispatch import receiver
+from .private_evidence_storage import PrivateListingPhotoStorage
+
+
+def listing_photo_upload_to(instance, filename):
+    extension = Path(filename.replace("\\", "/")).suffix.lower()
+    return f"listing-photos/{instance.listing_id}/{uuid.uuid4().hex}{extension}"
+
+
+class ListingPhoto(models.Model):
+    listing = models.ForeignKey(Listing, on_delete=models.CASCADE, related_name="photos")
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="uploaded_listing_photos")
+    image = models.FileField(storage=PrivateListingPhotoStorage(), upload_to=listing_photo_upload_to)
+    alt_text = models.CharField(max_length=150, blank=True)
+    display_order = models.PositiveSmallIntegerField(default=0)
+    is_primary = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "property_listing_photo"
+        ordering = ["display_order", "created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["listing"], condition=models.Q(is_primary=True), name="listing_photo_one_primary"),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.listing_id and self.uploaded_by_id != self.listing.lister_id and not self.uploaded_by.is_staff:
+            raise ValidationError("Only the lister or staff can manage listing photos.")
+        if self.listing_id and self.listing.status not in (Listing.Status.DRAFT, Listing.Status.REJECTED):
+            raise ValidationError("Photos can only be changed while a listing is a draft or rejected.")
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+
+@receiver(pre_delete, sender=ListingPhoto)
+def remove_listing_photo_file(sender, instance, **kwargs):
+    if instance.image and instance.image.name and instance.image.storage.exists(instance.image.name):
+        instance.image.storage.delete(instance.image.name)

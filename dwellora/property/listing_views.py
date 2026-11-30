@@ -94,7 +94,7 @@ def public_listing_queryset():
         Q(authorization__valid_from__isnull=True) | Q(authorization__valid_from__lte=today)
     ).filter(
         Q(authorization__valid_until__isnull=True) | Q(authorization__valid_until__gte=today)
-    ).select_related("property", "lister", "authorization", "authorization__ownership").prefetch_related("lister__practitioner_licenses").distinct()
+    ).select_related("property", "lister", "authorization", "authorization__ownership").prefetch_related("lister__practitioner_licenses", "photos").distinct()
 
 
 class PublicListingList(generics.ListAPIView):
@@ -116,7 +116,7 @@ class MyListingList(generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return Listing.objects.filter(lister=self.request.user).select_related("property", "authorization")
+        return Listing.objects.filter(lister=self.request.user).select_related("property", "authorization").prefetch_related("photos")
 
 
 class ListingCreate(generics.CreateAPIView):

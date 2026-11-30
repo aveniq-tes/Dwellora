@@ -2,6 +2,8 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models.signals import pre_delete
+from django.dispatch import receiver
 from django.utils import timezone
 
 
@@ -348,3 +350,142 @@ class PropertyContentReport(models.Model):
 
 # Ownership and marketplace offer models are separated from the physical property.
 from .listing_models import PractitionerLicense, PropertyOwnership, ListingAuthorization, Listing, ListingAvailabilityConfirmation, ListingCharge
+from .private_evidence_storage import PrivateEvidenceStorage
+
+def private_evidence_upload_to(instance, filename):
+    from pathlib import Path
+    import uuid
+    extension = Path(filename).suffix.lower()
+    return f"documents/{uuid.uuid4().hex}{extension}"
+
+
+class EvidenceDocument(models.Model):
+    """Private evidence file; never expose a public media URL."""
+
+    class DocumentType(models.TextChoices):
+        OWNERSHIP = "ownership", "Ownership evidence"
+        AUTHORIZATION = "authorization", "Authorization evidence"
+        LICENSE = "license", "Practitioner licence"
+        OTHER = "other", "Other"
+
+    uploader = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="private_evidence_documents")
+    document_type = models.CharField(max_length=20, choices=DocumentType.choices)
+    file = models.FileField(storage=PrivateEvidenceStorage(), upload_to=private_evidence_upload_to)
+    original_filename = models.CharField(max_length=255)
+    file_size = models.PositiveBigIntegerField()
+    sha256 = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "private_evidence_document"
+        ordering = ["-created_at"]
+
+
+
+@receiver(pre_delete, sender=EvidenceDocument)
+def remove_private_evidence_file(sender, instance, **kwargs):
+    if instance.file and instance.file.name and instance.file.storage.exists(instance.file.name):
+        instance.file.storage.delete(instance.file.name)
+
+
+class PropertySubmission(models.Model):
+    """User-submitted physical property intake; staff approval creates the canonical asset and verifies the claimant."""
+
+    class Status(models.TextChoices):
+        SUBMITTED = "submitted", "Submitted"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="property_submissions")
+    title = models.CharField(max_length=100)
+    property_type = models.CharField(max_length=20, choices=Property.PROPERTY_CHOICES)
+    region = models.CharField(max_length=50, choices=Property.LOCATION_CHOICES)
+    city = models.CharField(max_length=50, blank=True)
+    furnished = models.BooleanField(default=False)
+    parking = models.BooleanField(default=False)
+    water_available = models.BooleanField(default=False)
+    internet_available = models.BooleanField(default=False)
+    kitchen_available = models.BooleanField(default=False)
+    ownership_type = models.CharField(max_length=32, choices=[("individual", "Individual"), ("company_representative", "Company representative")], default="individual")
+    evidence_type = models.CharField(max_length=80)
+    evidence_reference = models.CharField(max_length=255, blank=True, help_text="Legacy private storage reference; prefer the linked private evidence document.")
+    evidence_document = models.ForeignKey(EvidenceDocument, on_delete=models.SET_NULL, related_name="property_submissions", null=True, blank=True)
+    submitter_note = models.TextField(max_length=1000, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.SUBMITTED)
+    created_property = models.ForeignKey(Property, on_delete=models.SET_NULL, related_name="intake_submissions", null=True, blank=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, related_name="reviewed_property_submissions", null=True, blank=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.TextField(max_length=1000, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "property_submission"
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["status", "created_at"], name="prop_submit_status_idx")]
+
+    def clean(self):
+        super().clean()
+        if self.status in (self.Status.APPROVED, self.Status.REJECTED):
+            if not self.reviewed_by_id or not self.reviewed_by.is_staff or not self.reviewed_at:
+                raise ValidationError("Reviewed submissions require staff reviewer and timestamp.")
+        if self.status == self.Status.APPROVED and not self.created_property_id:
+            raise ValidationError("Approved submissions must link the created property.")
+        if self.status == self.Status.APPROVED and not self.evidence_document_id:
+            raise ValidationError("Approved submissions must include a private evidence document.")
+
+    def review(self, staff_user, decision, note=""):
+        from django.db import transaction
+
+        if not getattr(staff_user, "is_staff", False):
+            raise ValidationError("Only staff can review property submissions.")
+        if decision not in (self.Status.APPROVED, self.Status.REJECTED):
+            raise ValidationError("Unsupported property submission decision.")
+
+        with transaction.atomic():
+            submission = type(self).objects.select_for_update().get(pk=self.pk)
+            if submission.status != self.Status.SUBMITTED:
+                raise ValidationError("Only pending submissions can be reviewed.")
+
+            submission.status = decision
+            submission.reviewed_by = staff_user
+            submission.reviewed_at = timezone.now()
+            submission.review_note = note
+
+            if decision == self.Status.APPROVED:
+                duplicate = Property.objects.filter(
+                    title__iexact=submission.title,
+                    region=submission.region,
+                    city__iexact=submission.city,
+                ).exists()
+                if duplicate:
+                    raise ValidationError("A matching physical property already exists. Review the existing property instead.")
+                property_obj = Property.objects.create(
+                    title=submission.title,
+                    property_type=submission.property_type,
+                    region=submission.region,
+                    city=submission.city,
+                    furnished=submission.furnished,
+                    parking=submission.parking,
+                    water_available=submission.water_available,
+                    internet_available=submission.internet_available,
+                    kitchen_available=submission.kitchen_available,
+                )
+                PropertyOwnership.objects.create(
+                    property=property_obj,
+                    claimant=submission.submitted_by,
+                    ownership_type=submission.ownership_type,
+                    evidence_type=submission.evidence_type,
+                    evidence_reference="",
+                    evidence_document=submission.evidence_document,
+                    status=PropertyOwnership.Status.VERIFIED,
+                    reviewed_by=staff_user,
+                    reviewed_at=submission.reviewed_at,
+                    review_note=note,
+                )
+                submission.created_property = property_obj
+
+            submission.full_clean()
+            submission.save()
+            self.refresh_from_db()
+        return self
