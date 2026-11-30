@@ -113,7 +113,7 @@ class ConcurrentReservationHoldTests(TransactionTestCase):
         self.assertEqual(len(successful_holds), 1, results)
         self.assertEqual(
             Reservation.objects.filter(
-                resource_allocations__resource=self.resource,
+                allocations__resource=self.resource,
                 status=Reservation.Status.HELD,
             ).count(),
             1,
