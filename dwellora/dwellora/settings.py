@@ -175,7 +175,7 @@ REST_FRAMEWORK = {
         "property_interaction": "20/hour",
         "property_report": "10/hour",
         "reservation_hold": "10/hour",
-        "reservation_message": "30/hour",
+        "reservation_message": "30/hour",\n        "listing_photo_upload": "30/hour",\n        "evidence_upload": "10/hour",
     },
     "DEFAULT_FILTER_BACKENDS": [
         "django_filters.rest_framework.DjangoFilterBackend",
