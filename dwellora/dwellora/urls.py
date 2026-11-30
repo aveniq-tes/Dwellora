@@ -3,6 +3,17 @@ from django.contrib import admin
 from django.http import Http404, JsonResponse
 from django.urls import include, path
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from rest_framework.throttling import ScopedRateThrottle
+
+
+class RateLimitedTokenObtainPairView(TokenObtainPairView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
+
+
+class RateLimitedTokenRefreshView(TokenRefreshView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
 
 
 def health_check(request):
@@ -20,8 +31,8 @@ urlpatterns = [
     path(settings.ADMIN_URL, include("admin_security.urls")),
     path(settings.ADMIN_URL, admin.site.urls),
     path("health/", health_check, name="health-check"),
-    path("api/auth/token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
-    path("api/auth/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
+    path("api/auth/token/", RateLimitedTokenObtainPairView.as_view(), name="token_obtain_pair"),
+    path("api/auth/token/refresh/", RateLimitedTokenRefreshView.as_view(), name="token_refresh"),
     path("api/accounts/", include("accounts.urls")),
     path("api/property/", include("property.urls")),
     path("api/booking/", include("booking.urls")),
