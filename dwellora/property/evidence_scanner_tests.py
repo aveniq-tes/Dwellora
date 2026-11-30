@@ -58,14 +58,14 @@ class ClamAVProtocolTests(TestCase):
         from unittest.mock import MagicMock
         sock = MagicMock()
         sock.__enter__.return_value = sock
-        sock.recv.side_effect = [b"stream: OK\\0"]
+        sock.recv.side_effect = [b"stream: OK\0"]
         connect.return_value = sock
         uploaded = SimpleUploadedFile("payload.pdf", b"%PDF-data")
         self.assertTrue(scan_uploaded_file(uploaded))
         sent = b"".join(call.args[0] for call in sock.sendall.call_args_list)
-        self.assertIn(b"zINSTREAM\\0", sent)
+        self.assertIn(b"zINSTREAM\0", sent)
         self.assertIn(b"%PDF-data", sent)
-        self.assertTrue(sent.endswith(b"\\0\\0\\0\\0"))
+        self.assertTrue(sent.endswith(b"\0\0\0\0"))
 
     @patch("property.evidence_scanner.socket.create_connection")
     def test_infected_protocol_response_raises(self, connect):
@@ -73,7 +73,7 @@ class ClamAVProtocolTests(TestCase):
         from unittest.mock import MagicMock
         sock = MagicMock()
         sock.__enter__.return_value = sock
-        sock.recv.side_effect = [b"stream: Eicar-Test-Signature FOUND\\0"]
+        sock.recv.side_effect = [b"stream: Eicar-Test-Signature FOUND\0"]
         connect.return_value = sock
         with self.assertRaises(EvidenceInfectedError):
             scan_uploaded_file(SimpleUploadedFile("payload.pdf", b"%PDF-data"))
