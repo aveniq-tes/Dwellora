@@ -8,7 +8,7 @@ from datetime import date
 from threading import Barrier
 
 from django.db import close_old_connections, connection
-from django.test import TransactionTestCase, skipUnlessDBFeature
+from django.test import TransactionTestCase
 from django.utils import timezone
 
 from accounts.models import Profile
