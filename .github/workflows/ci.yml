@@ -25,6 +25,7 @@ jobs:
   backend:
     name: Django checks and tests
     env:
+      DJANGO_DEBUG: 'True'
       DJANGO_ADMIN_URL: dwellora-ci-admin-route-not-for-production-123456
     runs-on: ubuntu-latest
     defaults:
