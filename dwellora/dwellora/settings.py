@@ -108,6 +108,10 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+PRIVATE_EVIDENCE_ROOT = config("PRIVATE_EVIDENCE_ROOT", default=str(BASE_DIR / "private-evidence"))
+PRIVATE_LISTING_PHOTOS_ROOT = config("PRIVATE_LISTING_PHOTOS_ROOT", default=str(BASE_DIR / "private-listing-photos"))
+DATA_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 _admin_url_value = config("DJANGO_ADMIN_URL", default="")

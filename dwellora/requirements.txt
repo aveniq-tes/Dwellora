@@ -18,3 +18,5 @@ drf-yasg>=1.21.15
 psycopg[binary]>=3.2.9
 python-decouple>=3.8
 python-dotenv>=1.2.3
+
+Pillow>=11.0.0

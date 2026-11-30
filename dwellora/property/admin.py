@@ -2,7 +2,7 @@ from django.contrib import admin, messages
 from unfold.admin import ModelAdmin
 from django.core.exceptions import ValidationError
 
-from .listing_models import PractitionerLicense, PropertyOwnership, ListingAuthorization, Listing, ListingAvailabilityConfirmation, ListingCharge
+from .listing_models import PractitionerLicense, PropertyOwnership, ListingAuthorization, Listing, ListingAvailabilityConfirmation, ListingCharge, ListingPhoto
 
 
 @admin.register(PropertyOwnership)
@@ -162,3 +162,59 @@ class PractitionerLicenseAdmin(ModelAdmin):
     list_filter = ("status", "license_type", "valid_until")
     search_fields = ("profile__username", "profile__email", "license_number")
     readonly_fields = ("profile", "status", "reviewed_by", "reviewed_at", "source_checked_at", "review_note")
+
+
+from .models import PropertySubmission, EvidenceDocument
+
+
+@admin.register(PropertySubmission)
+class PropertySubmissionAdmin(ModelAdmin):
+    list_display = ("title", "submitted_by", "property_type", "region", "city", "status", "created_at", "reviewed_by")
+    list_filter = ("status", "property_type", "region", "created_at")
+    search_fields = ("title", "submitted_by__username", "submitted_by__email", "city")
+    readonly_fields = ("submitted_by", "created_at", "updated_at", "status", "created_property", "evidence_document", "reviewed_by", "reviewed_at", "review_note")
+    actions = ("approve_submissions", "reject_submissions")
+
+    @admin.action(description="Approve selected property submissions and verify ownership")
+    def approve_submissions(self, request, queryset):
+        count = 0
+        for submission in queryset:
+            try:
+                submission.review(request.user, PropertySubmission.Status.APPROVED, "Evidence reviewed in admin.")
+                count += 1
+            except ValidationError as exc:
+                self.message_user(request, f"{submission}: {exc}", level=messages.ERROR)
+        self.message_user(request, f"Approved {count} property submission(s).")
+
+    @admin.action(description="Reject selected property submissions")
+    def reject_submissions(self, request, queryset):
+        count = 0
+        for submission in queryset:
+            try:
+                submission.review(request.user, PropertySubmission.Status.REJECTED, "Rejected in admin.")
+                count += 1
+            except ValidationError as exc:
+                self.message_user(request, f"{submission}: {exc}", level=messages.ERROR)
+        self.message_user(request, f"Rejected {count} property submission(s).")
+
+
+@admin.register(EvidenceDocument)
+class EvidenceDocumentAdmin(ModelAdmin):
+    list_display = ("id", "uploader", "document_type", "original_filename", "file_size", "created_at")
+    list_filter = ("document_type", "created_at")
+    search_fields = ("original_filename", "uploader__username", "uploader__email", "sha256")
+    readonly_fields = ("uploader", "document_type", "original_filename", "file_size", "sha256", "created_at", "download_endpoint")
+    fields = readonly_fields
+
+    def download_endpoint(self, obj):
+        return f"/api/property/evidence/{obj.pk}/download/"
+    download_endpoint.short_description = "Private authenticated download endpoint"
+
+
+@admin.register(ListingPhoto)
+class ListingPhotoAdmin(ModelAdmin):
+    list_display = ("listing", "uploaded_by", "alt_text", "display_order", "is_primary", "created_at")
+    list_filter = ("is_primary", "created_at")
+    search_fields = ("listing__headline", "listing__property__title", "uploaded_by__username", "alt_text")
+    readonly_fields = ("listing", "uploaded_by", "alt_text", "display_order", "is_primary", "created_at")
+    fields = readonly_fields

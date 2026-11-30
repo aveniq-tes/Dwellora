@@ -7,6 +7,9 @@ from .views import (
     PropertyListView,
     PropertyUpdate,
 )
+from .intake_views import PropertySubmissionListCreate, PropertySubmissionReview
+from .evidence_views import EvidenceDocumentListCreate, EvidenceDocumentDownload, EvidenceDocumentMetadata
+from .media_views import ListingPhotoListCreate, ListingPhotoDelete, ListingPhotoImage
 from .listing_views import (
     OwnershipClaimCreate,
     OwnershipClaimList,
@@ -38,6 +41,15 @@ urlpatterns = [
     path("property/<int:pk>/update/", PropertyUpdate.as_view(), name="property_update"),
     path("property/<int:pk>/delete/", PropertyDeleteView.as_view(), name="property_delete"),
 
+    # Private evidence documents. No public media URLs are generated.
+    path("evidence/", EvidenceDocumentListCreate.as_view(), name="property-evidence-list-create"),
+    path("evidence/<int:pk>/", EvidenceDocumentMetadata.as_view(), name="property-evidence-detail"),
+    path("evidence/<int:pk>/download/", EvidenceDocumentDownload.as_view(), name="property-evidence-download"),
+
+    # Property intake: submitted properties are not canonical/public until staff review.
+    path("submissions/", PropertySubmissionListCreate.as_view(), name="property-submission-list-create"),
+    path("submissions/<int:pk>/review/", PropertySubmissionReview.as_view(), name="property-submission-review"),
+
     # Ownership claims and staff review.
     path("ownership/claims/", OwnershipClaimCreate.as_view(), name="ownership_claim_create"),
     path("ownership/claims/mine/", OwnershipClaimList.as_view(), name="ownership_claim_list"),
@@ -62,6 +74,11 @@ urlpatterns = [
     path("listings/<int:pk>/submit/", ListingSubmit.as_view(), name="listing_submit"),
     path("listings/<int:pk>/moderate/", ListingModeration.as_view(), name="listing_moderate"),
     path("listings/<int:pk>/availability/", ListingAvailabilityConfirm.as_view(), name="listing_availability_confirm"),
+
+    # Listing photography and lister-only management while unpublished.
+    path("listings/<int:listing_pk>/photos/", ListingPhotoListCreate.as_view(), name="listing-photo-list-create"),
+    path("photos/<int:pk>/image/", ListingPhotoImage.as_view(), name="listing-photo-image"),
+    path("photos/<int:pk>/", ListingPhotoDelete.as_view(), name="listing-photo-delete"),
 
     # Itemised charges attached to a lister's draft/rejected listing.
     path("listings/<int:listing_pk>/charges/", ListingChargeListCreate.as_view(), name="listing_charge_list_create"),

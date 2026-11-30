@@ -1,6 +1,7 @@
 from rest_framework import serializers
-from .listing_models import PractitionerLicense, PropertyOwnership, ListingAuthorization, Listing, ListingAvailabilityConfirmation, ListingCharge
-from .models import Property
+from .listing_models import PractitionerLicense, PropertyOwnership, ListingAuthorization, Listing, ListingAvailabilityConfirmation, ListingCharge, ListingPhoto
+from .media_serializers import ListingPhotoReadSerializer
+from .models import Property, EvidenceDocument
 
 
 
@@ -9,6 +10,7 @@ class PractitionerLicenseSerializer(serializers.ModelSerializer):
     status = serializers.CharField(read_only=True)
     reviewed_by = serializers.PrimaryKeyRelatedField(read_only=True)
     reviewed_at = serializers.DateTimeField(read_only=True)
+    evidence_document = serializers.PrimaryKeyRelatedField(queryset=EvidenceDocument.objects.all(), required=False, allow_null=True)
     review_note = serializers.SerializerMethodField()
 
     def get_review_note(self, obj):
@@ -17,6 +19,13 @@ class PractitionerLicenseSerializer(serializers.ModelSerializer):
             return obj.review_note
         return None
 
+    def validate(self, attrs):
+        document = attrs.get("evidence_document")
+        request = self.context.get("request")
+        if document and (not request or document.uploader_id != request.user.pk or document.document_type != EvidenceDocument.DocumentType.LICENSE):
+            raise serializers.ValidationError({"evidence_document": "Attach your own practitioner licence evidence document."})
+        return attrs
+
     def validate_source_url(self, value):
         if not value.startswith("https://reac.gov.gh/"):
             raise serializers.ValidationError("Registry checks must reference the official REAC website.")
@@ -24,7 +33,7 @@ class PractitionerLicenseSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PractitionerLicense
-        fields = ("id", "profile", "license_number", "license_type", "status", "valid_until", "source_checked_at", "source_url", "evidence_reference", "reviewed_by", "reviewed_at", "review_note", "created_at")
+        fields = ("id", "profile", "license_number", "license_type", "status", "valid_until", "source_checked_at", "source_url", "evidence_reference", "evidence_document", "reviewed_by", "reviewed_at", "review_note", "created_at")
         read_only_fields = ("id", "profile", "status", "reviewed_by", "reviewed_at", "review_note", "created_at")
         extra_kwargs = {"evidence_reference": {"write_only": True}}
 
@@ -50,13 +59,16 @@ class PropertyOwnershipSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PropertyOwnership
-        fields = ("id", "property", "claimant", "ownership_type", "evidence_type", "evidence_reference", "status", "submitted_at", "reviewed_by", "reviewed_at", "review_note")
+        fields = ("id", "property", "claimant", "ownership_type", "evidence_type", "evidence_reference", "evidence_document", "status", "submitted_at", "reviewed_by", "reviewed_at", "review_note")
         read_only_fields = ("id", "claimant", "status", "submitted_at", "reviewed_by", "reviewed_at", "review_note")
         extra_kwargs = {"evidence_reference": {"write_only": True}}
 
     def validate(self, attrs):
         request = self.context["request"]
         property_obj = attrs["property"]
+        document = attrs.get("evidence_document")
+        if document and (document.uploader_id != request.user.pk or document.document_type != EvidenceDocument.DocumentType.OWNERSHIP):
+            raise serializers.ValidationError({"evidence_document": "Attach your own ownership evidence document."})
         if PropertyOwnership.objects.filter(property=property_obj, claimant=request.user).exists():
             raise serializers.ValidationError("You already have an ownership claim for this property.")
         return attrs
@@ -77,13 +89,16 @@ class ListingAuthorizationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ListingAuthorization
-        fields = ("id", "property", "ownership", "lister", "authority_type", "evidence_type", "evidence_reference", "status", "valid_from", "valid_until", "reviewed_by", "reviewed_at", "review_note")
+        fields = ("id", "property", "ownership", "lister", "authority_type", "evidence_type", "evidence_reference", "evidence_document", "status", "valid_from", "valid_until", "reviewed_by", "reviewed_at", "review_note")
         read_only_fields = ("id", "lister", "status", "reviewed_by", "reviewed_at", "review_note")
         extra_kwargs = {"evidence_reference": {"write_only": True}}
 
     def validate(self, attrs):
         request = self.context["request"]
         ownership = attrs["ownership"]
+        document = attrs.get("evidence_document")
+        if document and (document.uploader_id != request.user.pk or document.document_type != EvidenceDocument.DocumentType.AUTHORIZATION):
+            raise serializers.ValidationError({"evidence_document": "Attach your own authorization evidence document."})
         if attrs["authority_type"] not in (ListingAuthorization.AuthorityType.AGENT, ListingAuthorization.AuthorityType.MANAGER):
             raise serializers.ValidationError({"authority_type": "Only agents and property managers may request listing authorization."})
         if ownership.claimant_id == request.user.pk:
@@ -114,6 +129,7 @@ class ListingChargeSerializer(serializers.ModelSerializer):
 
 class ListingSerializer(serializers.ModelSerializer):
     charges = ListingChargeSerializer(many=True, read_only=True)
+    photos = ListingPhotoReadSerializer(many=True, read_only=True)
     lister_license_summary = serializers.SerializerMethodField()
     lister = serializers.PrimaryKeyRelatedField(read_only=True)
     status = serializers.CharField(read_only=True)
@@ -151,7 +167,7 @@ class ListingSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Listing
-        fields = ("id", "charges", "lister_license_summary", "property", "property_title", "lister", "authorization", "offer_type", "headline", "description", "unit_label", "price", "currency", "billing_period", "advance_months", "deposit_amount", "agent_fee_amount", "viewing_fee_amount", "service_charge_amount", "other_fees_amount", "other_fees_description", "costs_disclosed", "estimated_upfront_total", "availability_freshness", "availability_confirmed_at", "available_from", "published_at", "expires_at", "status", "moderated_by", "moderated_at", "moderation_note", "created_at", "updated_at")
+        fields = ("id", "photos", "charges", "lister_license_summary", "property", "property_title", "lister", "authorization", "offer_type", "headline", "description", "unit_label", "price", "currency", "billing_period", "advance_months", "deposit_amount", "agent_fee_amount", "viewing_fee_amount", "service_charge_amount", "other_fees_amount", "other_fees_description", "costs_disclosed", "estimated_upfront_total", "availability_freshness", "availability_confirmed_at", "available_from", "published_at", "expires_at", "status", "moderated_by", "moderated_at", "moderation_note", "created_at", "updated_at")
         read_only_fields = ("id", "property_title", "lister", "estimated_upfront_total", "availability_confirmed_at", "published_at", "status", "moderated_by", "moderated_at", "moderation_note", "created_at", "updated_at")
 
     def validate(self, attrs):
