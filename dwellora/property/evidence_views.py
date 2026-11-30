@@ -12,6 +12,7 @@ from .upload_throttles import EvidenceUploadThrottle
 
 
 class EvidenceDocumentListCreate(generics.ListCreateAPIView):
+    throttle_scope = "evidence_upload"
     permission_classes = [permissions.IsAuthenticated]
     throttle_classes = [UserRateThrottle, EvidenceUploadThrottle]
     serializer_class = EvidenceDocumentUploadSerializer
