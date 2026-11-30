@@ -56,6 +56,51 @@ jobs:
       - name: Run backend tests
         run: python manage.py test accounts.tests property.tests booking services.tests property.feedback_tests property.interaction_tests property.report_tests property.listing_tests property.schema_audit_tests property.intake_tests property.evidence_tests property.photo_tests feedback.tests content.tests admin_security.tests --verbosity 2
 
+  postgres-reservation-concurrency:
+    name: PostgreSQL inventory concurrency tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: dwellora
+          POSTGRES_USER: dwellora
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dwellora -d dwellora"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DJANGO_DEBUG: "True"
+      DJANGO_ADMIN_URL: dwellora-ci-admin-route-not-for-production-123456
+      DJANGO_DB_ENGINE: django.db.backends.postgresql
+      DB_NAME: dwellora
+      DB_USER: dwellora
+      DB_PASSWORD: postgres
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+    defaults:
+      run:
+        working-directory: dwellora
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: dwellora/requirements.txt
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Apply migrations
+        run: python manage.py migrate --noinput
+      - name: Run concurrency tests on PostgreSQL
+        run: python manage.py test booking.test_inventory_concurrency --verbosity 2
+
   frontend:
     name: React and TypeScript build
     runs-on: ubuntu-latest
