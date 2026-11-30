@@ -131,7 +131,7 @@ class ConcurrentReservationHoldTests(TransactionTestCase):
         barrier = Barrier(2)
 
         def hold_two_spaces():
-            close_old_connections()
+            connections.close_all()
             try:
                 barrier.wait(timeout=10)
                 try:
@@ -152,7 +152,7 @@ class ConcurrentReservationHoldTests(TransactionTestCase):
                 connections.close_all()
 
         def reduce_capacity():
-            close_old_connections()
+            connections.close_all()
             try:
                 barrier.wait(timeout=10)
                 from rest_framework.test import APIRequestFactory, force_authenticate
@@ -171,7 +171,7 @@ class ConcurrentReservationHoldTests(TransactionTestCase):
                 )
                 return ("capacity_updated" if response.status_code == 200 else "capacity_rejected", response.status_code)
             finally:
-                close_old_connections()
+                connections.close_all()
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             hold_future = pool.submit(hold_two_spaces)
