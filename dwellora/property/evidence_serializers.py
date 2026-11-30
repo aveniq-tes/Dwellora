@@ -2,8 +2,18 @@ from pathlib import Path
 import hashlib
 from django.utils.text import get_valid_filename
 from rest_framework import serializers
+from rest_framework.exceptions import APIException
+from django.conf import settings
+
+from .evidence_scanner import scan_uploaded_file, EvidenceInfectedError, EvidenceScannerError
 
 from .models import EvidenceDocument
+
+
+class EvidenceScanUnavailable(APIException):
+    status_code = 503
+    default_detail = "Evidence malware scanning is temporarily unavailable."
+    default_code = "evidence_scan_unavailable"
 
 
 MAX_EVIDENCE_SIZE = 10 * 1024 * 1024
@@ -41,6 +51,13 @@ class EvidenceDocumentUploadSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         uploaded = validated_data.pop("file")
+        if settings.EVIDENCE_SCAN_ENABLED:
+            try:
+                scan_uploaded_file(uploaded)
+            except EvidenceInfectedError as exc:
+                raise serializers.ValidationError({"file": str(exc)}) from exc
+            except EvidenceScannerError as exc:
+                raise EvidenceScanUnavailable() from exc
         uploader = validated_data.pop("uploader", self.context["request"].user)
         digest = hashlib.sha256()
         for chunk in uploaded.chunks():
