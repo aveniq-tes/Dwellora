@@ -1,7 +1,9 @@
 from rest_framework.test import APIRequestFactory, force_authenticate
 from django.core.exceptions import ValidationError
+from django.test import TestCase
 from django.db.models.deletion import ProtectedError
 from rest_framework import status
+from rest_framework.throttling import ScopedRateThrottle
 
 from .messaging_models import ReservationMessage, ReservationConversationState
 from .messaging_views import ReservationMessagesView, ReservationConversationReadView
@@ -356,3 +358,18 @@ class ReservationConversationReadReceiptTests(InventoryModelFixture):
                 user=self.customer,
             ).exists()
         )
+
+
+class ReservationMessageThrottleConfigurationTests(TestCase):
+    def test_messages_are_throttled_on_post_but_not_read_polling(self):
+        from django.test import RequestFactory
+        from django.conf import settings
+        view = ReservationMessagesView()
+        view.request = RequestFactory().get("/messages/")
+        self.assertEqual(view.get_throttles(), [])
+        view.request = RequestFactory().post("/messages/")
+        throttles = view.get_throttles()
+        self.assertEqual(len(throttles), 1)
+        self.assertIsInstance(throttles[0], ScopedRateThrottle)
+        self.assertEqual(view.throttle_scope, "reservation_message")
+        self.assertEqual(settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["reservation_message"], "30/hour")

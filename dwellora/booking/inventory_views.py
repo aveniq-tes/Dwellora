@@ -5,6 +5,7 @@ from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.views import APIView
+from rest_framework.throttling import ScopedRateThrottle
 
 from property.listing_models import Listing
 from property.listing_views import public_listing_queryset
@@ -67,6 +68,8 @@ class ReservationHoldCreateView(APIView):
     """Create a short-lived inventory hold; the server calculates the quote."""
 
     permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "reservation_hold"
 
     def post(self, request):
         payload = ReservationHoldCreateSerializer(data=request.data)
