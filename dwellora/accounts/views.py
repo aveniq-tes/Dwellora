@@ -1,5 +1,6 @@
 from rest_framework import generics
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.throttling import ScopedRateThrottle
 
 from .forms import ProfileForm
 from .serializers import ProfileSerializer
@@ -8,6 +9,8 @@ from .models import Profile
 
 class ProfileCreate(generics.CreateAPIView):
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "registration"
     form_class = ProfileForm
     serializer_class = ProfileSerializer
     queryset = Profile.objects.all()
