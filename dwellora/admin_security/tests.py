@@ -130,3 +130,17 @@ class AdminRouteConfigurationTests(TestCase):
         self.assertNotEqual(settings.ADMIN_URL.strip("/"), "admin")
         self.assertTrue(settings.ADMIN_URL.endswith("/"))
         self.assertNotIn("/", settings.ADMIN_URL.strip("/"))
+
+    def test_admin_password_login_is_rate_limited(self):
+        login_url = f"{self.admin_root}login/"
+        for attempt in range(5):
+            response = self.client.post(login_url, {
+                "username": self.staff.username,
+                "password": "wrong-password",
+            })
+        self.assertEqual(response.status_code, 429)
+        locked = self.client.post(login_url, {
+            "username": self.staff.username,
+            "password": "a-strong-test-password",
+        })
+        self.assertEqual(locked.status_code, 429)
