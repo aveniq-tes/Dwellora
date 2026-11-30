@@ -2,6 +2,7 @@ from datetime import date
 
 from rest_framework.test import APIRequestFactory, force_authenticate
 from django.test import TestCase
+from rest_framework.throttling import ScopedRateThrottle
 
 from accounts.models import Profile
 from .inventory_models import AccommodationType, BookableResource, Reservation, ReservationBlock
@@ -438,3 +439,13 @@ class ProviderCalendarBlockAPITests(InventoryModelFixture):
         response=ManagedReservationBlockDetailView.as_view()(request,listing_pk=self.listing.pk,block_pk=block.pk)
         self.assertEqual(response.status_code,204)
         self.assertFalse(ReservationBlock.objects.filter(pk=block.pk).exists())
+
+
+class ReservationHoldThrottleConfigurationTests(TestCase):
+    def test_hold_creation_has_scoped_throttle(self):
+        self.assertEqual(ReservationHoldCreateView.throttle_scope, "reservation_hold")
+        self.assertIn(ScopedRateThrottle, ReservationHoldCreateView.throttle_classes)
+
+    def test_reservation_hold_rate_is_configured(self):
+        from django.conf import settings
+        self.assertEqual(settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["reservation_hold"], "10/hour")
