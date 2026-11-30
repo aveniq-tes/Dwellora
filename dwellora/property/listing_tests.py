@@ -453,6 +453,7 @@ class ListingArchitectureTests(TestCase):
         listing.submit_for_review()
         listing.moderate(self.staff, Listing.Status.PUBLISHED, "Initial publication.")
 
+        listing.refresh_from_db()
         previous_confirmation_at = listing.availability_confirmed_at
         negative_confirmation = ListingAvailabilityConfirmation.objects.create(
             listing=listing, confirmed_by=self.owner, is_available=False,
