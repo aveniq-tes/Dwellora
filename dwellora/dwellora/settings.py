@@ -162,6 +162,8 @@ REST_FRAMEWORK = {
         "user": "300/min",
         "auth": "5/min",
         "registration": "5/hour",
+        "reservation_hold": "10/hour",
+        "reservation_message": "30/hour",
     },
     "DEFAULT_FILTER_BACKENDS": [
         "django_filters.rest_framework.DjangoFilterBackend",
