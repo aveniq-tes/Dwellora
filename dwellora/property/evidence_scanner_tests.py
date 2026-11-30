@@ -18,7 +18,7 @@ class EvidenceMalwareScanAPITests(TestCase):
     def upload(self):
         return self.client.post("/api/property/evidence/", {
             "document_type": "ownership",
-            "file": SimpleUploadedFile("document.pdf", b"%PDF-1.7\\nSafe sample", content_type="application/pdf"),
+            "file": SimpleUploadedFile("document.pdf", b"%PDF-1.7\nSafe sample", content_type="application/pdf"),
         }, format="multipart")
 
     @override_settings(EVIDENCE_SCAN_ENABLED=True)
