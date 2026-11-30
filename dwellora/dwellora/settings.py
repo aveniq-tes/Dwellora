@@ -127,7 +127,13 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 PRIVATE_EVIDENCE_ROOT = config("PRIVATE_EVIDENCE_ROOT", default=str(BASE_DIR / "private-evidence"))
-PRIVATE_LISTING_PHOTOS_ROOT = config("PRIVATE_LISTING_PHOTOS_ROOT", default=str(BASE_DIR / "private-listing-photos"))\nEVIDENCE_SCAN_ENABLED = config("EVIDENCE_SCAN_ENABLED", default=not DEBUG, cast=bool)\nif not DEBUG and not EVIDENCE_SCAN_ENABLED:\n    raise ImproperlyConfigured("Evidence malware scanning cannot be disabled in production.")\nEVIDENCE_SCAN_HOST = config("EVIDENCE_SCAN_HOST", default="127.0.0.1")\nEVIDENCE_SCAN_PORT = config("EVIDENCE_SCAN_PORT", default=3310, cast=int)\nEVIDENCE_SCAN_TIMEOUT = config("EVIDENCE_SCAN_TIMEOUT", default=15, cast=int)
+PRIVATE_LISTING_PHOTOS_ROOT = config("PRIVATE_LISTING_PHOTOS_ROOT", default=str(BASE_DIR / "private-listing-photos"))
+EVIDENCE_SCAN_ENABLED = config("EVIDENCE_SCAN_ENABLED", default=not DEBUG, cast=bool)
+if not DEBUG and not EVIDENCE_SCAN_ENABLED:
+    raise ImproperlyConfigured("Evidence malware scanning cannot be disabled in production.")
+EVIDENCE_SCAN_HOST = config("EVIDENCE_SCAN_HOST", default="127.0.0.1")
+EVIDENCE_SCAN_PORT = config("EVIDENCE_SCAN_PORT", default=3310, cast=int)
+EVIDENCE_SCAN_TIMEOUT = config("EVIDENCE_SCAN_TIMEOUT", default=15, cast=int)
 DATA_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
