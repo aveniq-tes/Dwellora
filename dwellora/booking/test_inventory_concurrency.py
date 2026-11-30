@@ -96,7 +96,7 @@ class ConcurrentReservationHoldTests(TransactionTestCase):
                     return ("rejected", str(exc))
                 raise
         finally:
-            close_old_connections()
+            connections.close_all()
 
     def test_simultaneous_holds_cannot_oversell_single_capacity(self):
         if connection.vendor != "postgresql":
@@ -149,7 +149,7 @@ class ConcurrentReservationHoldTests(TransactionTestCase):
                         return ("hold_rejected", str(exc))
                     raise
             finally:
-                close_old_connections()
+                connections.close_all()
 
         def reduce_capacity():
             close_old_connections()
