@@ -2,7 +2,7 @@ from django.http import FileResponse
 from pathlib import Path
 from django.db import transaction
 from django.shortcuts import get_object_or_404
-from rest_framework import generics, permissions, status
+from rest_framework import generics, permissions\nfrom rest_framework.throttling import AnonRateThrottle, UserRateThrottle, status\nfrom rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
