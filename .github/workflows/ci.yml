@@ -54,7 +54,7 @@ jobs:
           DJANGO_SECRET_KEY: ci-only-production-validation-secret-key-0123456789abcdef0123456789abcdef
         run: python manage.py check
       - name: Run backend tests
-        run: python manage.py test accounts.tests property.tests booking services.tests property.feedback_tests property.interaction_tests property.report_tests property.listing_tests property.schema_audit_tests property.intake_tests property.evidence_tests property.photo_tests feedback.tests content.tests admin_security.tests --verbosity 2
+        run: python manage.py test accounts.tests property.tests booking services.tests property.feedback_tests property.interaction_tests property.report_tests property.listing_tests property.schema_audit_tests property.intake_tests property.evidence_tests property.evidence_scanner_tests property.photo_tests feedback.tests content.tests admin_security.tests --verbosity 2
 
   postgres-reservation-concurrency:
     name: PostgreSQL inventory concurrency tests
