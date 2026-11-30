@@ -126,6 +126,14 @@ class AdminAccessSecurityTests(TestCase):
 
 
 class AdminRouteConfigurationTests(TestCase):
+    def setUp(self):
+        self.staff = Profile.objects.create_superuser(
+            username="axes-admin-test",
+            password="a-strong-test-password",
+            bio="Rate limit test administrator",
+        )
+        self.admin_root = f"/{settings.ADMIN_URL}"
+
     def test_admin_route_is_not_conventional_and_is_single_segment(self):
         self.assertNotEqual(settings.ADMIN_URL.strip("/"), "admin")
         self.assertTrue(settings.ADMIN_URL.endswith("/"))
