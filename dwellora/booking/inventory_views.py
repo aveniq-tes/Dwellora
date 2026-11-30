@@ -263,12 +263,13 @@ class ManagedResourceListCreateView(APIView):
 class ManagedResourceDetailView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @transaction.atomic
     def patch(self, request, listing_pk, resource_pk):
         listing = get_object_or_404(Listing.objects.select_related("authorization"), pk=listing_pk)
         if not can_manage_listing(request.user, listing):
             raise PermissionDenied("You are not authorised to manage this listing's inventory.")
         resource = get_object_or_404(
-            BookableResource,
+            BookableResource.objects.select_for_update(of=("self",)),
             pk=resource_pk,
             accommodation_type__listing=listing,
         )
