@@ -18,6 +18,7 @@ MAX_PHOTOS_PER_LISTING = 12
 
 
 class ListingPhotoListCreate(APIView):
+    throttle_scope = "listing_photo_upload"
     permission_classes = [permissions.AllowAny]
     throttle_classes = [AnonRateThrottle, UserRateThrottle, ListingPhotoUploadThrottle]
 
