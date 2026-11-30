@@ -1,16 +1,19 @@
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
-from rest_framework import generics, permissions\nfrom rest_framework.throttling import AnonRateThrottle, UserRateThrottle
+from rest_framework import generics, permissions
+from rest_framework.throttling import UserRateThrottle
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import EvidenceDocument
-from .evidence_serializers import EvidenceDocumentUploadSerializer, EvidenceDocumentMetadataSerializer\nfrom .upload_throttles import EvidenceUploadThrottle
+from .evidence_serializers import EvidenceDocumentUploadSerializer, EvidenceDocumentMetadataSerializer
+from .upload_throttles import EvidenceUploadThrottle
 
 
 class EvidenceDocumentListCreate(generics.ListCreateAPIView):
     permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [UserRateThrottle, EvidenceUploadThrottle]
     serializer_class = EvidenceDocumentUploadSerializer
 
     def get_queryset(self):
