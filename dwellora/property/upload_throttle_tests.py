@@ -5,6 +5,7 @@ from rest_framework.test import APIClient
 from accounts.models import Profile
 from property.models import Property
 from property.listing_models import Listing
+from property.upload_throttles import EvidenceUploadThrottle, ListingPhotoUploadThrottle
 
 
 UPLOAD_LIMIT_SETTINGS = {
@@ -20,6 +21,11 @@ UPLOAD_LIMIT_SETTINGS = {
 
 
 class UploadEndpointThrottleTests(TestCase):
+    @override_settings(REST_FRAMEWORK=UPLOAD_LIMIT_SETTINGS)
+    def test_throttle_rates_respect_active_settings(self):
+        self.assertEqual(ListingPhotoUploadThrottle().rate, "1/hour")
+        self.assertEqual(EvidenceUploadThrottle().rate, "1/hour")
+
     def setUp(self):
         cache.clear()
         self.client = APIClient()
