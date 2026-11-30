@@ -5,6 +5,7 @@ from rest_framework import permissions, status
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.throttling import ScopedRateThrottle
 
 from .inventory_models import Reservation
 from .messaging_models import ReservationMessage, ReservationConversationState, ReservationNotification
@@ -40,6 +41,13 @@ class ReservationParticipantView(APIView):
 
 
 class ReservationMessagesView(ReservationParticipantView):
+    throttle_scope = "reservation_message"
+
+    def get_throttles(self):
+        # Polling and pagination are read operations; throttle message sends only.
+        if self.request.method != "POST":
+            return []
+        return [ScopedRateThrottle()]
     """Private, paginated conversation for its customer and authorised provider."""
 
     DEFAULT_PAGE_SIZE = 50
