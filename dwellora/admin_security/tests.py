@@ -123,3 +123,10 @@ class AdminAccessSecurityTests(TestCase):
         self.assertRedirects(response, self.admin_root)
         device.refresh_from_db()
         self.assertEqual(device.recovery_codes, [])
+
+
+class AdminRouteConfigurationTests(TestCase):
+    def test_admin_route_is_not_conventional_and_is_single_segment(self):
+        self.assertNotEqual(settings.ADMIN_URL.strip("/"), "admin")
+        self.assertTrue(settings.ADMIN_URL.endswith("/"))
+        self.assertNotIn("/", settings.ADMIN_URL.strip("/"))
