@@ -162,6 +162,10 @@ REST_FRAMEWORK = {
         "user": "300/min",
         "auth": "5/min",
         "registration": "5/hour",
+        "property_review": "5/hour",
+        "property_comment": "10/hour",
+        "property_interaction": "20/hour",
+        "property_report": "10/hour",
     },
     "DEFAULT_FILTER_BACKENDS": [
         "django_filters.rest_framework.DjangoFilterBackend",
