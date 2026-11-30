@@ -4,6 +4,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework import generics, permissions, serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.throttling import ScopedRateThrottle
 
 from .models import PropertyComment, PropertyContentReport, PropertyInteraction, PropertyReview
 from .feedback_serializers import (
@@ -30,6 +31,8 @@ class PropertyReviewList(generics.ListAPIView):
 
 
 class PropertyReviewCreate(generics.CreateAPIView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "property_review"
     serializer_class = PropertyReviewSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -71,6 +74,8 @@ class PropertyCommentList(generics.ListAPIView):
 
 
 class PropertyCommentCreate(generics.CreateAPIView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "property_comment"
     serializer_class = PropertyCommentSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -96,6 +101,8 @@ class PropertyCommentDelete(generics.DestroyAPIView):
 
 
 class PropertyInteractionListCreate(generics.ListCreateAPIView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "property_interaction"
     serializer_class = PropertyInteractionSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -136,6 +143,8 @@ class PropertyInteractionVerify(APIView):
 
 
 class PropertyContentReportListCreate(generics.ListCreateAPIView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "property_report"
     serializer_class = PropertyContentReportSerializer
     permission_classes = [permissions.IsAuthenticated]
 
