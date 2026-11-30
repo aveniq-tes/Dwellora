@@ -15,7 +15,7 @@ def scan_uploaded_file(uploaded):
     try:
         with socket.create_connection((settings.EVIDENCE_SCAN_HOST, settings.EVIDENCE_SCAN_PORT), timeout=settings.EVIDENCE_SCAN_TIMEOUT) as sock:
             sock.settimeout(settings.EVIDENCE_SCAN_TIMEOUT)
-            sock.sendall(b"zINSTREAM\\0")
+            sock.sendall(b"zINSTREAM\0")
             for chunk in uploaded.chunks():
                 if chunk:
                     sock.sendall(struct.pack("!I", len(chunk)))
@@ -26,13 +26,13 @@ def scan_uploaded_file(uploaded):
                 if not part:
                     break
                 response.extend(part)
-                if b"\\0" in part:
+                if b"\0" in part:
                     break
     except (OSError, socket.timeout) as exc:
         raise EvidenceScannerError("Malware scanner unavailable.") from exc
     finally:
         uploaded.seek(0)
-    result = bytes(response).strip(b"\\0\\r\\n ")
+    result = bytes(response).strip(b"\0\r\n ")
     if result.endswith(b"FOUND"):
         raise EvidenceInfectedError("File rejected: malware detected.")
     if not result.endswith(b"OK"):
