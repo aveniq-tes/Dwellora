@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from threading import Barrier
 
-from django.db import close_old_connections, connection
+from django.db import connections, connection
 from django.test import TransactionTestCase
 from django.utils import timezone
 
@@ -76,7 +76,7 @@ class ConcurrentReservationHoldTests(TransactionTestCase):
         )
 
     def concurrent_attempt(self, customer, barrier):
-        close_old_connections()
+        connections.close_all()
         try:
             barrier.wait(timeout=10)
             try:
