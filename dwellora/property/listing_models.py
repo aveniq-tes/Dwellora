@@ -390,17 +390,22 @@ class ListingAvailabilityConfirmation(models.Model):
         if self.listing_id and self.confirmed_by_id != self.listing.lister_id and not self.confirmed_by.is_staff:
             raise ValidationError("Only the lister or staff can confirm listing availability.")
 
+    @transaction.atomic
     def save(self, *args, **kwargs):
+        # Lock the listing while updating its current availability state so
+        # concurrent confirmations cannot leave a partially updated record.
+        listing = Listing.objects.select_for_update().get(pk=self.listing_id)
+        self.listing = listing
         self.full_clean()
         super().save(*args, **kwargs)
 
         # Every confirmation supersedes the previous availability state.
-        self.listing.availability_confirmed_at = self.confirmed_at
+        listing.availability_confirmed_at = self.confirmed_at
         update_fields = ["availability_confirmed_at", "updated_at"]
-        if not self.is_available and self.listing.status == Listing.Status.PUBLISHED:
-            self.listing.status = Listing.Status.PAUSED
+        if not self.is_available and listing.status == Listing.Status.PUBLISHED:
+            listing.status = Listing.Status.PAUSED
             update_fields.append("status")
-        self.listing.save(update_fields=update_fields)
+        listing.save(update_fields=update_fields)
 
 class ListingCharge(models.Model):
     class ChargeType(models.TextChoices):
