@@ -1,5 +1,6 @@
 from unittest.mock import patch
 
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
@@ -11,6 +12,7 @@ from property.evidence_scanner import EvidenceInfectedError, EvidenceScannerErro
 
 class EvidenceMalwareScanAPITests(TestCase):
     def setUp(self):
+        cache.clear()
         self.client = APIClient()
         self.user = Profile.objects.create_user(username="malware-scan-user", password="Strong-password-1!")
         self.client.force_authenticate(self.user)

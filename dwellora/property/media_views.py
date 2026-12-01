@@ -2,7 +2,8 @@ from django.http import FileResponse
 from pathlib import Path
 from django.db import transaction
 from django.shortcuts import get_object_or_404
-from rest_framework import generics, permissions, status
+from rest_framework import permissions, status
+from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -10,13 +11,16 @@ from rest_framework.views import APIView
 from .listing_models import Listing, ListingPhoto
 from .listing_views import public_listing_queryset
 from .media_serializers import ListingPhotoReadSerializer, ListingPhotoUploadSerializer
+from .upload_throttles import ListingPhotoUploadThrottle
 
 
 MAX_PHOTOS_PER_LISTING = 12
 
 
 class ListingPhotoListCreate(APIView):
+    throttle_scope = "listing_photo_upload"
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [AnonRateThrottle, UserRateThrottle, ListingPhotoUploadThrottle]
 
     def get(self, request, listing_pk):
         listing = get_object_or_404(Listing, pk=listing_pk)

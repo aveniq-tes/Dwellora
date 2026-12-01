@@ -1,3 +1,4 @@
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from rest_framework.test import APIClient
@@ -12,6 +13,7 @@ class PrivateEvidenceAPITests(TestCase):
             document.delete()
 
     def setUp(self):
+        cache.clear()
         self.client = APIClient()
         self.owner = Profile.objects.create_user(username="evidence-owner", password="Strong-password-1!")
         self.other = Profile.objects.create_user(username="evidence-other", password="Strong-password-1!")
